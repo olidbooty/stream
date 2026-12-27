@@ -329,9 +329,53 @@ describe('nextEpisode', () => {
     ['Show/Episode 1.srt', 1],
   );
 
-  it('picks the next main-sized video in path order', () => {
+  it('picks the next of a numbered pack whose names are not episodes', () => {
     expect(nextEpisode(season, 2)).toBe(1);
-    expect(nextEpisode(season, 1)).toBe(0);
+  });
+
+  it('stops at a gap in an unrecognised numbered pack', () => {
+    // Episode 2, then Episode 10: not one number higher.
+    expect(nextEpisode(season, 1)).toBeNull();
+  });
+
+  it('picks the next episode by name, gaps and all (step 3.14)', () => {
+    const show = files(
+      ['Show/Show.S01E03.mkv', 400 * MB],
+      ['Show/Show.S01E01.mkv', 400 * MB],
+      ['Show/Show.S02E01.mkv', 400 * MB],
+    );
+    expect(nextEpisode(show, 1)).toBe(0);
+    expect(nextEpisode(show, 0)).toBe(2);
+  });
+
+  it('picks the second part of a film', () => {
+    const film = files(
+      ['Film/CD1/Film.avi', 700 * MB],
+      ['Film/CD2/Film.avi', 700 * MB],
+    );
+    expect(nextEpisode(film, 0)).toBe(1);
+  });
+
+  it('skips a second copy of a film', () => {
+    const copies = files(
+      ['Film/Film.2020.1080p.mp4', 2000 * MB],
+      ['Film/Film.2020.1080p.mkv', 2000 * MB],
+    );
+    const sizes = files(
+      ['Film/Film.2020.720p.mp4', 1000 * MB],
+      ['Film/Film.2020.1080p.mp4', 2000 * MB],
+    );
+    expect(nextEpisode(copies, 0)).toBeNull();
+    expect(nextEpisode(copies, 1)).toBeNull();
+    expect(nextEpisode(sizes, 0)).toBeNull();
+  });
+
+  it('skips a full-length film after an episode', () => {
+    const mixed = files(
+      ['Show/Show.S01E01.mkv', 400 * MB],
+      ['Show/The Movie.mkv', 400 * MB],
+    );
+    expect(nextEpisode(mixed, 0)).toBeNull();
   });
 
   it('has none after the last episode', () => {

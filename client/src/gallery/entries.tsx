@@ -222,7 +222,10 @@ function player(
 }
 
 // Step 3.6: the controls on their own, over a stand-in for the video.
-function controls(state: Partial<ControlsState>): ComponentChild {
+function controls(
+  state: Partial<ControlsState>,
+  pieces: number[] | null = null,
+): ComponentChild {
   const none = () => {};
   return (
     <div class="video-player__stage gallery__video">
@@ -239,6 +242,8 @@ function controls(state: Partial<ControlsState>): ComponentChild {
         rate={1}
         pip={false}
         canPip
+        buffered={[]}
+        pieces={pieces}
         {...state}
         onPlayPause={none}
         onSeek={none}
@@ -623,6 +628,32 @@ export const entries: GalleryEntry[] = [
         muted: true,
         fullscreen: true,
       }),
+  },
+  {
+    component: 'Player controls',
+    state: 'downloaded parts with gaps (step 3.9)',
+    render: () =>
+      controls(
+        { playing: true, currentTime: 200, buffered: [[190, 230]] },
+        // The start, a stretch after a seek, and the end (an MP4 index).
+        Array.from({ length: 200 }, (_, i) =>
+          i < 60 || (i > 90 && i < 120) || i > 195 ? 1 : i === 60 ? 0.5 : 0,
+        ),
+      ),
+  },
+  {
+    component: 'Player controls',
+    state: 'nothing downloaded yet',
+    render: () => controls({}, Array(200).fill(0)),
+  },
+  {
+    component: 'Player controls',
+    state: 'all downloaded',
+    render: () =>
+      controls(
+        { currentTime: 500, buffered: [[480, 530]] },
+        Array(200).fill(1),
+      ),
   },
   {
     component: 'Player controls',

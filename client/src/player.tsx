@@ -44,6 +44,8 @@ export const UP_NEXT_SECONDS = 10;
 // Step 3.6: set to '1' when the browser's own controls were chosen over
 // ours. Kept until the parity check of step 3.10 passes.
 export const NATIVE_CONTROLS_KEY = 'stream.nativeControls';
+// Step 3.9: how often the seek bar's map asks which parts are on disk.
+export const PIECES_POLL_MS = 2000;
 
 // The episode to offer when a video ends.
 interface NextVideo {
@@ -62,6 +64,7 @@ interface Screen {
   setStats(text: string): void;
   setHealth(message: string | null): void;
   setUpNext(next: UpNext | null): void;
+  setPieces(pieces: number[]): void;
 }
 
 type VideoView = Omit<
@@ -76,7 +79,11 @@ type VideoView = Omit<
 export interface PlayerOptions {
   api: Pick<
     Api,
-    'getTorrent' | 'selectFile' | 'resumeTorrent' | 'getMediaFolder'
+    | 'getTorrent'
+    | 'selectFile'
+    | 'resumeTorrent'
+    | 'getMediaFolder'
+    | 'getPieces'
   >;
   // Where "Back to torrents" goes: the list's address.
   backHref?: string;
@@ -226,6 +233,7 @@ export function createPlayer({
       setStats: (stats) => change({ stats }),
       setHealth: (health) => change({ health }),
       setUpNext: (upNext) => change({ upNext }),
+      setPieces: (pieces) => change({ pieces }),
     };
   }
 
@@ -439,6 +447,42 @@ export function createPlayer({
     };
   }
 
+  // Step 3.9: asks every PIECES_POLL_MS which parts of the file are on disk,
+  // while the page is visible, until all of it is. Returns the stop.
+  function pollPieces(
+    player: Screen,
+    infoHash: string,
+    index: number,
+  ): () => void {
+    let stopped = false;
+    let timer: unknown = null;
+    const next = () => {
+      if (!stopped) timer = startTimer(ask, PIECES_POLL_MS);
+    };
+    const ask = () => {
+      timer = null;
+      if (stopped) return;
+      if (globalThis.document?.visibilityState === 'hidden') {
+        next();
+        return;
+      }
+      api.getPieces(infoHash, index).then(
+        (answer) => {
+          if (stopped) return;
+          player.setPieces(answer.segments.length ? answer.segments : [1]);
+          if (!answer.done) next();
+        },
+        // Tried again next time; the map just stays as it was.
+        next,
+      );
+    };
+    ask();
+    return () => {
+      stopped = true;
+      if (timer !== null) stopTimer(timer);
+    };
+  }
+
   function show(detail: TorrentDetail, index: number): Screen | null {
     const file = detail.files?.find((each) => each.index === index);
     if (!file || !isVideo(file.media)) {
@@ -461,9 +505,15 @@ export function createPlayer({
           href: playHref(detail.infoHash, after.index),
         }
       : null;
+    const wired = wire(player, file, detail, playerStats, next);
+    const stopPieces = pollPieces(player, detail.infoHash, index);
     current = {
       infoHash: detail.infoHash,
-      ...wire(player, file, detail, playerStats, next),
+      refresh: wired.refresh,
+      cleanup: () => {
+        stopPieces();
+        wired.cleanup();
+      },
     };
     return player;
   }
@@ -472,6 +522,8 @@ export function createPlayer({
     const player = mount({
       title: video.title,
       src: mediaStreamUrl(video.id),
+      // On the server's disk, all of it (step 5.3).
+      pieces: [1],
       tracks: video.subtitles.map((subtitle) => ({
         src: mediaSubtitlesUrl(subtitle.id),
         language: subtitle.language,

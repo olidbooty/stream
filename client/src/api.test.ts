@@ -31,6 +31,16 @@ describe('createApi', () => {
     expect(detail.mainFile).toBe(1);
   });
 
+  it('gets which parts of a file are on disk (step 3.9)', async () => {
+    const answer = { length: 10, done: false, segments: [1, 0] };
+    const fetch = stub(respond(200, answer));
+    expect(await createApi(fetch).getPieces(SAMPLE_HASH, 2)).toEqual(answer);
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/torrents/${SAMPLE_HASH}/files/2/pieces`,
+      undefined,
+    );
+  });
+
   it('gets the TV playlist addresses', async () => {
     const fetch = stub(
       respond(200, {

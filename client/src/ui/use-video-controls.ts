@@ -80,6 +80,15 @@ function textTracks(video: HTMLVideoElement | null): TextTrack[] {
   return video?.textTracks ? Array.from(video.textTracks) : [];
 }
 
+function bufferedRanges(video: HTMLVideoElement | null): [number, number][] {
+  const ranges = video?.buffered;
+  if (!ranges) return [];
+  return Array.from({ length: ranges.length }, (_, i) => [
+    ranges.start(i),
+    ranges.end(i),
+  ]);
+}
+
 function read(
   video: HTMLVideoElement | null,
   target: HTMLElement | null,
@@ -101,13 +110,14 @@ function read(
     rate: video?.playbackRate ?? 1,
     pip: video !== null && pipVideo() === video,
     canPip: canPip(video),
+    buffered: bufferedRanges(video),
   };
 }
 
 function same(a: ControlsState, b: ControlsState): boolean {
   return (Object.keys(a) as (keyof ControlsState)[]).every((key) =>
-    key === 'tracks'
-      ? a.tracks.join('\n') === b.tracks.join('\n')
+    key === 'tracks' || key === 'buffered'
+      ? JSON.stringify(a[key]) === JSON.stringify(b[key])
       : Object.is(a[key], b[key]),
   );
 }
@@ -143,6 +153,7 @@ const MEDIA_EVENTS = [
   'volumechange',
   'emptied',
   'ratechange',
+  'progress',
   'enterpictureinpicture',
   'leavepictureinpicture',
 ];

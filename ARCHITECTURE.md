@@ -769,7 +769,19 @@ so step 3.9 can draw the downloaded pieces on the seek bar.
   seek-to go to `navigator.mediaSession`, with the position, so media keys,
   headsets and a phone's lock screen control the video. Cleared when the
   player closes.
-- **Left for later.** The pieces map on the seek bar is 3.9.
+- **Pieces map** (step 3.9, Feature Idea F01): the seek bar's track shows
+  what is played (accent), buffered by the browser (`video.buffered`), on
+  the server's disk (3.8's segments, only those fully verified) and missing.
+  The first three are full height over a thin track for what is missing, so
+  height tells missing from downloaded as well as colour. The player asks
+  `GET .../files/:index/pieces` once on opening and then every 2 s while the
+  page is visible, and stops when the file is all on disk or the player
+  closes. A media folder video (5.3) is drawn as all there, without asking.
+  Bytes map to time linearly, so with a variable bitrate the map is
+  approximate, and an MP4 whose index is at the end shows a block there.
+  Screen readers get the same through `aria-describedby` on the seek bar,
+  "Downloaded: 0:00 to 12:30 and 40:00 to 45:00" (`client/src/pieces-map.ts`),
+  read with the bar rather than announced as it changes.
 
 ### Watching on a TV
 

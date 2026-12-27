@@ -61,6 +61,8 @@ export interface VideoPlayerProps {
   // What goes full screen: the page's player element, which stays while
   // one episode gives way to the next. The player's own section otherwise.
   fullscreenTarget?: () => HTMLElement | null;
+  // Step 3.9: the file's parts on disk, for the seek bar.
+  pieces?: number[] | null;
 }
 
 function setRef<T>(ref: Ref<T> | undefined, value: T | null): void {
@@ -131,6 +133,7 @@ export function VideoPlayer({
   nativeControls = false,
   onNativeControlsChange,
   fullscreenTarget,
+  pieces = null,
 }: VideoPlayerProps) {
   const section = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -181,7 +184,13 @@ export function VideoPlayer({
             />
           ))}
         </video>
-        {custom && <PlayerControls {...controls.state} {...controls.actions} />}
+        {custom && (
+          <PlayerControls
+            {...controls.state}
+            {...controls.actions}
+            pieces={pieces}
+          />
+        )}
       </div>
       {/* Under the video, or over it in full screen. */}
       <div class="video-player__notices">

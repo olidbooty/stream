@@ -1,5 +1,12 @@
 import type { ComponentChildren } from 'preact';
 import { formatClock } from '../format.js';
+import {
+  bufferedSpans,
+  downloadedSpans,
+  downloadedText,
+  spansGradient,
+} from '../pieces-map.js';
+import { useUniqueId } from './dom.js';
 import { PlayerMenu } from './player-menu.js';
 
 // Where the video is, as the controls show it (step 3.6). Plain data, so
@@ -24,6 +31,8 @@ export interface ControlsState {
   rate: number;
   pip: boolean;
   canPip: boolean;
+  // Step 3.9: what the browser has buffered, [start, end] in seconds.
+  buffered: [number, number][];
 }
 
 export interface ControlsActions {
@@ -37,7 +46,12 @@ export interface ControlsActions {
   onPip(): void;
 }
 
-export type PlayerControlsProps = ControlsState & ControlsActions;
+export type PlayerControlsProps = ControlsState &
+  ControlsActions & {
+    // Step 3.9: the share of each part of the file on disk (step 3.8's
+    // segments), or null before the first answer. The seek bar maps it.
+    pieces?: number[] | null;
+  };
 
 // The seek bar's own keys, as data for the keyboard handler: arrows move
 // 5 s, Page Up and Down 10 s (step 3.6).
@@ -107,6 +121,8 @@ export function PlayerControls({
   rate,
   pip,
   canPip,
+  buffered,
+  pieces = null,
   onPlayPause,
   onSeek,
   onVolume,
@@ -117,15 +133,35 @@ export function PlayerControls({
   onPip,
 }: PlayerControlsProps) {
   const seekable = Number.isFinite(duration) && duration > 0;
+  const mapId = useUniqueId('downloaded');
+  const played = seekable ? Math.min(currentTime, duration) / duration : 0;
+  const downloaded = pieces ? downloadedSpans(pieces) : null;
+  // Top first: played, buffered, on disk, then the thin missing track.
+  const layers = downloaded
+    ? [
+        spansGradient([[0, played]], 'var(--color-controls-fill)'),
+        spansGradient(
+          bufferedSpans(buffered, duration),
+          'var(--color-controls-buffered)',
+        ),
+        spansGradient(downloaded, 'var(--color-controls-downloaded)'),
+        'linear-gradient(var(--color-controls-track), var(--color-controls-track))',
+      ].join(', ')
+    : null;
   const silent = muted || volume === 0;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields; this names a set of media buttons, as the native controls do.
     <div class="player-controls" role="group" aria-label="Video controls">
       <input
-        class="player-controls__seek"
+        class={
+          layers
+            ? 'player-controls__seek player-controls__seek--map'
+            : 'player-controls__seek'
+        }
         type="range"
         aria-label="Seek"
         aria-valuetext={seekLabel(currentTime, duration)}
+        aria-describedby={downloaded ? mapId : undefined}
         min={0}
         max={seekable ? duration : 0}
         step="any"
@@ -133,11 +169,16 @@ export function PlayerControls({
         disabled={!seekable}
         onInput={(event) => onSeek(Number(event.currentTarget.value))}
         style={{
-          '--seek-fill': seekable
-            ? `${(Math.min(currentTime, duration) / duration) * 100}%`
-            : '0%',
+          '--seek-fill': `${played * 100}%`,
+          '--seek-layers': layers ?? undefined,
         }}
       />
+      {downloaded && (
+        // Read with the seek bar, not announced as it changes.
+        <span id={mapId} class="visually-hidden">
+          {downloadedText(downloaded, duration)}
+        </span>
+      )}
       <div class="player-controls__row">
         <button
           type="button"

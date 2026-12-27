@@ -66,6 +66,7 @@ export const HELP_SECTIONS: Section[] = [
     heading: 'Other devices',
     items: [
       'Open this page’s address on any phone, tablet or computer on the same network. They all see the same list.',
+      'On a Mac, iPhone or recent Android phone, http://stream.local:1234 opens it too, and the computer’s terminal shows a QR code to scan.',
     ],
   },
 ];

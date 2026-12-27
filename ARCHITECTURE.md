@@ -752,6 +752,46 @@ part of UPnP, and it adds no dependency. VLC 3's `upnp` module
 - **Not done.** No `contentFeatures.dlna.org` headers on the stream route,
   which strict DLNA TVs ask for, and no icon or durations. VLC needs neither.
 
+### Finding the server by name (mDNS)
+
+Step 5.2 (Decision #40). So nobody has to look up the machine's IP address,
+the server answers multicast DNS lookups of `stream.local`, the way a Mac
+answers for its own `<name>.local`. `MdnsResponder` (`server/mdns.ts`) is
+hand-written on `node:dgram`, like SSDP; `dns-packet` only reads and writes
+the DNS messages.
+
+- **Socket.** UDP `5353` with `reuseAddr`, which macOS's own `mDNSResponder`
+  and Linux's Avahi also hold, joined to `224.0.0.251` on each LAN interface
+  (`lanInterfaces()`, or only `HOST`'s). Packets go out with an IP TTL of
+  255, as RFC 6762 asks; receivers on the link don't check it, and routers
+  never forward `224.0.0.251`.
+- **Claiming the name.** At start it asks for `stream.local` twice, 250 ms
+  apart, and waits 750 ms in all. If another device answers (a second copy of
+  stream on the network), it tries `stream-2.local` and so on up to
+  `stream-9.local`. Then it announces the name's address on each interface
+  twice, a second apart. Shutting down sends the same records with TTL 0, so
+  devices forget the name at once. It doesn't defend the name against a
+  device that claims it later.
+- **Answers.** A query for the name's `A` or `ANY` record, from an address on
+  one of the LAN networks, gets that network's interface address (TTL 120 s)
+  plus an `NSEC` record saying there is no IPv6 address, so a phone doesn't
+  wait for an `AAAA` answer. Queries from port 5353 (a device's own resolver)
+  are answered to the group; one-shot queries from any other port get a
+  direct answer echoing their id and question (TTL 10 s). Anything else is
+  ignored: other names, other networks (logged once per address), and
+  service discovery (`_http._tcp`), which nothing here needs.
+- **Failures.** A port that can't be bound only turns the name off. A failed
+  send is logged once, with the macOS Local Network hint from DLNA
+  (`EHOSTUNREACH`; see Bugs B02).
+- **QR code.** `qrCode()` (`server/qr-code.ts`, `uqr`) prints the first LAN
+  URL as Unicode half blocks. It uses the IP address, not the name, because
+  not every phone resolves `.local`. On a terminal it is painted white on
+  black so it reads the right way round on light and dark themes; in logs
+  (Docker) it is plain text, inverted on a light background, which phone
+  cameras still read.
+- **Docker.** Like DLNA, it needs host networking (`compose.yaml`, step 5.1):
+  Docker's bridge doesn't forward multicast.
+
 ### Seeding
 
 While a torrent is in the client, it uploads pieces to other peers. That is
@@ -777,6 +817,11 @@ machine's LAN networks, and only announces itself on those, with a multicast
 TTL of 2. Its answers are a few hundred bytes, unicast to the asker. It
 lists every torrent's videos to anyone on the LAN, which the page already
 does. Never forward UDP `1900` on the router.
+
+The mDNS responder (Decision #40) likewise listens on UDP `5353` on all
+interfaces but only answers lookups of its own name from the LAN networks,
+with the LAN address. Anyone on the network can learn the name and address,
+which they could already find with a scan. `MDNS=0` turns it off.
 
 `/api/torrents` and `/api/settings` have no authentication (Decision #12),
 so anyone on the LAN can also change or remove the disk limit. A torrent also makes
@@ -851,3 +896,4 @@ design stays next to the code.
 | 36 | Where the disk limit setting is kept, and what happens at the limit | Decided | One JSON file, `DOWNLOAD_DIR/.settings.json`, written atomically like `.torrents` and changed from the page through `/api/settings`; `DISK_LIMIT_GB` is only the default (owner, 30 Oct 26). At the limit, torrents still downloading pause (`diskFull`) and adding or resuming answers `507`; they resume once usage is below it (owner, 30 Oct 26). Step 4.3. See [Disk limit and settings](#disk-limit-and-settings) |
 | 37 | DLNA server for browsing in VLC | Decided | Hand-written UPnP MediaServer on Express and `node:dgram`, on by default, with an on/off switch in Watch on TV saved as the `dlnaOn` setting (owner, 31 Oct 26; `DLNA=0` starts it off). Not available when `HOST` keeps the HTTP port local. One folder per torrent of its videos, same order as the playlist, with `?play` stream URLs and matching subtitles as `text/vtt` resources, which VLC lists as subtitle tracks. SSDP on UDP 1900 only answers and announces on LAN networks. The playlist stays as the fallback. Step 3.12. See [Browsing in VLC (DLNA)](#browsing-in-vlc-dlna) |
 | 38 | Cleaning up files no torrent owns | Decided | Listed under Settings (`GET /api/leftovers`) with a Delete button per entry, never deleted automatically at startup, since `DOWNLOAD_DIR` may hold the user's own files (owner, 30 Oct 26). Nothing is listed while a torrent lacks its file list. Removing a multi-file torrent also removes its empty folders (#35). Step 4.3. See [Leftover files](#leftover-files) |
+| 40 | How other devices find the server without its IP address | Decided | mDNS: answer lookups of `stream.local` (or `stream-2.local` if taken) on UDP 5353, hand-written on `node:dgram` with `dns-packet` for the messages, only on LAN networks; on by default, `MDNS=0` turns it off. A QR code of the LAN IP address is printed at startup as the fallback for devices that can't resolve `.local`. Port stays 1234. See [Finding the server by name](#finding-the-server-by-name-mdns) |

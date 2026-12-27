@@ -311,6 +311,16 @@ hand:
    and turning it on sends `ssdp:alive` again; a script that joins `239.255.255.250:1900`
    shows the announcements.
 
+10. For `stream.local` (step 5.2), open `http://stream.local:1234` on a
+   phone and on another computer on the same network, and scan the startup
+   QR code with a phone's camera. The terminal logs `mDNS: answering a lookup
+   of stream.local from <address>` once per device. On the server's own Mac,
+   `dns-sd -G v4 stream.local` shows the address. On Linux, `avahi-resolve -n
+   stream.local` or a script that sends an `A` query to `224.0.0.251:5353`
+   works too. Stopping the server sends the goodbye, after which the name
+   stops resolving. A second copy of the server on the network takes
+   `stream-2.local`.
+
 Real peer tests use your network and upload to the swarm (see
 [ARCHITECTURE.md](ARCHITECTURE.md#seeding)). Remove test torrents afterwards
 and clear the download directory.

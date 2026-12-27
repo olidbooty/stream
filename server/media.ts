@@ -211,10 +211,29 @@ export function matchSubtitles<F extends MediaFileInput>(
     .map(({ index, language }) => ({ index, language }));
 }
 
+// Whether `next` reads as the part or episode after `current` when neither
+// name is a recognised episode: its path, without the extension, has a number
+// one higher at the first number that differs ("01 - Pilot" then
+// "02 - Paper", "CD1/film" then "CD2/film"). Two copies of one film
+// ("Film.mp4" and "Film.mkv", or "1080p" and "720p") don't.
+function numberedAfter(current: string, next: string): boolean {
+  const numbers = (path: string) =>
+    (withoutExtension(path).match(/\d+/g) ?? []).map(Number);
+  const a = numbers(current);
+  const b = numbers(next);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return b[i] === a[i] + 1;
+  }
+  return false;
+}
+
 // Step 3.13: the video to download while `index` plays, so the next episode
 // is on disk by the time it starts. It is the next main-sized video in the
 // order `videos` lists them, which puts the main-sized ones first. null when
 // `index` isn't a main-sized video (an extra or a sample) or is the last one.
+// When both are episodes by name (step 3.14) the next one always counts; when
+// only one is, it doesn't; when neither is, it must be numbered after it
+// (numberedAfter()), so a film's second copy isn't fetched.
 export function nextEpisode<F extends MediaFileInput>(
   files: readonly F[],
   index: number,
@@ -236,5 +255,11 @@ export function nextEpisode<F extends MediaFileInput>(
   const position = videos.indexOf(index);
   if (position === -1 || !isMain(index)) return null;
   const next = videos[position + 1];
-  return isMain(next) ? next : null;
+  if (!isMain(next)) return null;
+  const current = byIndex.get(index);
+  const candidate = byIndex.get(next);
+  if (!current || !candidate) return null;
+  if (current.episode && candidate.episode) return next;
+  if (current.episode || candidate.episode) return null;
+  return numberedAfter(current.path, candidate.path) ? next : null;
 }

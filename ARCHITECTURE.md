@@ -155,9 +155,14 @@ once for a `.torrent` upload, on `metadata` for a magnet link.
   Waiting for the playing episode keeps the two from sharing bandwidth, and
   it only goes one episode ahead: the one after starts when the next is
   played. Extras, samples and the last episode fetch nothing, and nor does
-  an episode whose remaining bytes would pass the disk limit (4.3). A film with
-  two main-sized encodes would fetch the other one; 3.14's episode names
-  can narrow this.
+  an episode whose remaining bytes would pass the disk limit (4.3).
+  When both videos are episodes by name (3.14) the next one is fetched,
+  gaps and all; when only one is (an episode then a film) it isn't. When
+  neither is, the next one's path must carry a number one higher at the
+  first number that differs (`01 - Pilot` then `02 - Paper`, `CD1` then
+  `CD2`), so a film's second copy (`.mp4` and `.mkv`, `720p` and `1080p`)
+  isn't fetched. An unrecognised numbered pack with a gap (`Episode 2`
+  then `Episode 10`) stops there until the later one is played.
 - **Streaming is separate.** A read stream fetches the range being played
   whether or not its file is selected, so any file plays at once. The
   selection only decides what keeps downloading in the background.

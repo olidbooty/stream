@@ -425,7 +425,7 @@ biome.json                Biome lint and format config
 | `npm run format`     | Format only, without lint fixes      |
 | `npm test`           | Run the test suite once              |
 | `npm run test:watch` | Run tests in watch mode              |
-| `npm run test:e2e`   | Build, start the server and play a real video in Chromium with Playwright ([TESTING.md](TESTING.md#end-to-end-test)) |
+| `npm run test:e2e`   | Build, start the server and play a real video in Chromium with Playwright, and check the page at phone width ([TESTING.md](TESTING.md#end-to-end-test)) |
 | `npm run coverage`   | Run tests with coverage              |
 
 The code is TypeScript. `tsconfig.json` only type-checks (`noEmit`): Vite and

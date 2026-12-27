@@ -290,6 +290,13 @@ carries only `x.pe=127.0.0.1:<seeder port>`, presses Play and waits for the
 `<video>` to pass one second with a picture and no error. Nothing leaves the
 machine, so it also runs where the DHT and trackers can't be reached.
 
+A second project, `phone`, runs `e2e/phone.spec.ts` as a 320 px wide touch
+screen (Playwright's Galaxy S9+). It adds its own copy of the clip, checks
+the list and the paused player don't scroll sideways, and fails if any of
+the player's controls starts or ends outside the video. It guards the fix in
+PR #48, where the custom controls ran off a phone screen. It is not a check
+on a real phone, in Safari or with a screen reader; those stay in step 3.10.
+
 Playwright's Chromium has no H.264, so the fixture is VP9 and Opus (6 s,
 320x180, about 200 KB), made with `ffmpeg -f lavfi -i
 testsrc2=size=320x180:rate=25 -f lavfi -i sine=frequency=440 -t 6 -c:v
@@ -297,7 +304,9 @@ libvpx-vp9 -b:v 200k -c:a libopus -b:a 48k clip.webm`.
 
 Install the browser once with `npx playwright install chromium`. It is not
 part of `npm test`, because it builds the app and needs that browser. Run it
-before pushing changes to adding torrents, streaming or the player. On a
+before pushing changes to adding torrents, streaming, the player or the
+page's layout. `npx playwright test --project phone` runs only the phone
+check. On a
 failure, `npx playwright test --trace on` records a trace to open with
 `npx playwright show-trace`.
 

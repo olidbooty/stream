@@ -9,22 +9,28 @@ for the plan see [PROJECT_MANAGEMENT.md](PROJECT_MANAGEMENT.md).
 ```
 browser                                   Node (server/)
 ┌──────────────────────────────┐          ┌───────────────────────────────┐
-│ client/index.html            │  GET /   │ createApp({ client })         │
-│ client/src/main.tsx (bundled │ ───────▶ │   express.static(public/)     │
-│ by Vite into public/assets/) │          │   GET /api/client (status)    │
-│ add form, live torrent list, │ ◀─ SSE ─ │   /api/torrents (add, list,   │
-│ player, Watch on TV          │          │     remove, pause, resume)    │
-└──────────────────────────────┘          │   /api/torrents/events (SSE)  │
-                                          │   .../files/:index/stream     │
-VLC on a TV                               │     (HTTP Range, ?play)       │
-┌──────────────────────────────┐ /tv.m3u  │   .../files/:index/select     │
+│ client/index.html            │  GET /   │ createApp({ client, ... })    │
+│ client/src/main.tsx (Preact, │ ───────▶ │   express.static(public/)     │
+│ bundled by Vite into         │          │   GET /api/client (status)    │
+│ public/assets/): add form,   │ ◀─ SSE ─ │   /api/torrents (add, list,   │
+│ live torrent list, media     │          │     remove, pause, resume)    │
+│ folder, player, #settings    │          │   /api/torrents/events (SSE)  │
+└──────────────────────────────┘          │   .../files/:index/stream     │
+                                          │     (HTTP Range, ?play)       │
+VLC on a TV                               │   .../files/:index/select     │
+┌──────────────────────────────┐ /tv.m3u  │   .../files/:index/pieces     │
 │ playlist, then stream URLs   │ ───────▶ │   .../subtitles.vtt           │
-└──────────────────────────────┘          │   /tv.m3u, /api/tv            │
-                                          │   404 for everything else     │
-                                          │ WebTorrent client (start.ts)  │
+│ or Local network (DLNA)      │ ◀─ SSDP ─│   /api/media (MEDIA_DIR)      │
+└──────────────────────────────┘ /dlna/*  │   /api/settings and leftovers │
+                                          │   /tv.m3u, /api/tv, /dlna/*   │
+phone, laptop                             │   404 for everything else     │
+┌──────────────────────────────┐  mDNS    │ SSDP (UDP 1900), mDNS (5353)  │
+│ http://stream.local:1234     │ ───────▶ │ keep-awake (KEEP_AWAKE=1)     │
+└──────────────────────────────┘          │ WebTorrent client (start.ts)  │
                                           │   TCP, uTP, DHT, WebRTC       │
                                           │ DOWNLOAD_DIR, .torrents/      │
-                                          │   (saved list, Decision #13)  │
+                                          │   (saved list, Decision #13), │
+                                          │   .settings.json              │
                                           └───────────────────────────────┘
 ```
 
@@ -33,7 +39,10 @@ VLC on a TV                               │     (HTTP Range, ?play)       │
 `server/torrents-api.ts` add torrents with `addTorrent()` and remove them with
 `removeTorrent()`, which apply Decision #4. `server/tv-playlist.ts` adds the
 TV routes, and `server/saved-torrents.ts` keeps the torrent list across
-restarts. The API is listed in the [README](README.md#api).
+restarts. `start.ts` also starts the DLNA announcements (`server/ssdp.ts`,
+routes in `server/dlna.ts`), the `stream.local` responder (`server/mdns.ts`)
+and, with `KEEP_AWAKE=1`, `server/keep-awake.ts`; `server/media-folder.ts`
+serves `MEDIA_DIR`. The API is listed in the [README](README.md#api).
 
 ### Adding torrents safely
 
@@ -294,6 +303,9 @@ on) are how `main.tsx` and the tests drive it:
 | `format.ts` | Sizes, speeds, percentages and state labels, including "Checking files" for a `connecting` torrent with `hasMetadata && !ready` (Decision #24); subtitle track names and the player's stats line |
 | `buffer-health.ts` | Step 3.5, as pure functions: seconds buffered ahead of the playhead from `video.buffered`, the video's average bitrate (file size over duration), and whether the download is too slow to keep up. See [Buffer health](#buffer-health) |
 | `media-error.ts` | The player's messages for each `MediaError` code and for a sound-only video (step 4.2a), as pure functions |
+| `media-list.tsx` | Step 5.3: the videos in the server's media folder (`MEDIA_DIR`) under the torrents, each with Play, from `GET /api/media`. Hidden when the server has none. See [Your own media folder](#your-own-media-folder) |
+| `help-guide.tsx` | Step 2.8: the Help guide's text (`HELP_SECTIONS`) and the `HelpGuide` dialog, opened by the Help button or `?` and once on a first visit (`stream.helpSeen` in `localStorage`). Update its text when a step changes what someone does on the page or in VLC |
+| `pieces-map.ts` | Step 3.9, as pure functions: the seek bar's downloaded and buffered spans, the gradient that draws them and the text screen readers get. See [Player controls](#player-controls) |
 | `tv-playlist.tsx` | The **Watch on TV** section of the settings page (step 3.11): asks `GET /api/tv` for the playlist's address and, from 3.12, the DLNA server's name to look for in VLC's Local network; shows the address with a Copy button where the page has a clipboard, and hides itself when the server can't answer. See [Watching on a TV](#watching-on-a-tv) |
 | `settings-panel.tsx` | The **Disk space** section of the settings page (Decision #36): usage, the disk limit form and the leftover files with their Delete buttons (#38). Also `diskFullMessage()`, the warning banner the list shows while a torrent is `diskFull`, since the usage itself is only on the settings page. See [Disk limit and settings](#disk-limit-and-settings) |
 | `player-route.ts` | The page's addresses: the player at `#play/<infoHash>/<index>` and the settings page at `#settings`, opened from the Settings link in the header. `main.tsx` shows the list, the player or the settings page on `hashchange`, so Back closes the player or the settings and a link opens either on another device. The TV address and the disk space are on their own page because each is set once and rarely changed, which keeps the list page to adding and watching torrents |
@@ -306,7 +318,8 @@ which the build erases, so the client and server can't drift apart.
 
 Decision #27: our own components on native HTML, no component library. The
 page is small and is opened on phones and TV browsers, so it ships Preact
-(step 3.5a; the page's script went from 12 to 18 kB gzipped) and plain CSS:
+(step 3.5a; the page's script went from 12 to 18 kB gzipped, and is about
+24 kB with the custom player controls of 3.6 to 3.9) and plain CSS:
 
 - **Tokens** in `client/src/styles/tokens.css`: colour roles (including
   `--color-warning`, for something that still works but needs attention,
@@ -325,9 +338,11 @@ page is small and is opened on phones and TV browsers, so it ships Preact
   plain data as props, styled by `client/src/styles/components.css`:
   `Button`, `Field`, `StateBadge`, `ProgressBar` (native `<progress>`),
   `FileList`, `TorrentRow`, `StatusBanner`, `ConfirmDialog` (native
-  `<dialog>`, shown by `confirmDialog()`) and `VideoPlayer` (native
-  `<video controls>`, 3.4), with `LinkButton` for actions that are
-  navigation, such as Play. None of them calls the API, so the component
+  `<dialog>`, shown by `confirmDialog()`) and `VideoPlayer` (a `<video>`,
+  3.4, with our own `PlayerControls` and `PlayerMenu` over it from 3.6 and
+  3.7, driven by the `useVideoControls()` hook; see
+  [Player controls](#player-controls)), with `LinkButton` for actions that
+  are navigation, such as Play. None of them calls the API, so the component
   gallery renders them with `client/src/sample-data.ts`. State lives in the
   page modules, which render the components again on every change; Preact
   keeps the elements that didn't change, so focus and screen reader

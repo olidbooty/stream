@@ -66,6 +66,8 @@ export const HELP_SECTIONS: Section[] = [
     heading: 'Other devices',
     items: [
       'Open this page’s address on any phone, tablet or computer on the same network. They all see the same list.',
+      'On a Mac, iPhone or recent Android phone, http://stream.local:1234 opens it too, and the computer’s terminal shows a QR code to scan.',
+      'If a phone says it can’t connect, check it is on the same Wi-Fi. On Android, also allow the browser to find nearby devices (Settings > Apps > the browser > Permissions > Nearby devices).',
     ],
   },
 ];

@@ -1,7 +1,9 @@
 import { hostname } from 'node:os';
 import { createApp } from './app.js';
 import { type DeviceInfo, deviceName, deviceUuid } from './dlna.js';
+import { MdnsResponder, mdnsEnabled } from './mdns.js';
 import { lanAddresses, lanInterfaces } from './network.js';
+import { qrCode } from './qr-code.js';
 import { SavedTorrents } from './saved-torrents.js';
 import {
   activeDiskLimit,
@@ -26,6 +28,7 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
   const host = process.env.HOST || '0.0.0.0';
   const config = torrentConfig();
   const dlna = dlnaDevice(host, port);
+  const mdnsOn = mdnsEnabled(process.env.MDNS);
   await ensureDownloadDir(config.downloadDir);
   // Decision #13: add the torrents from before the last shutdown again.
   const saved = new SavedTorrents(config.downloadDir);
@@ -91,12 +94,38 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     settings,
   });
   let ssdp: SsdpServer | undefined;
+  let mdns: MdnsResponder | undefined;
   const server = app.listen(port, host, () => {
     console.log(`stream listening on http://localhost:${port}`);
-    if (host === '0.0.0.0') {
-      for (const address of lanAddresses()) {
-        console.log(`  on your network: http://${address}:${port}`);
-      }
+    const lan = lanAddresses().filter(
+      (address) => host === '0.0.0.0' || address === host,
+    );
+    for (const address of lan) {
+      console.log(`  on your network: http://${address}:${port}`);
+    }
+    // Step 5.2: scan with a phone's camera to open the page.
+    if (lan.length > 0) {
+      console.log(`  scan to open http://${lan[0]}:${port} on a phone:`);
+      console.log(
+        qrCode(`http://${lan[0]}:${port}`, {
+          colour: process.stdout.isTTY === true,
+        }),
+      );
+    }
+    if (lan.length > 0 && mdnsOn) {
+      mdns = new MdnsResponder({
+        interfaces: () =>
+          lanInterfaces().filter(
+            (iface) => host === '0.0.0.0' || iface.address === host,
+          ),
+      });
+      void mdns.start().then((name) => {
+        if (name) {
+          console.log(
+            `  by name: http://${name}:${port} (on Macs, iPhones and most Android phones; MDNS=0 turns it off)`,
+          );
+        }
+      });
     }
     if (dlna) {
       const address = server.address();
@@ -144,6 +173,7 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     try {
       // Tells players on the network the server is gone.
       await ssdp?.stop();
+      await mdns?.stop();
       await destroyTorrentClient(client);
       await saved.flush();
       await settings.flush();

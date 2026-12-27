@@ -40,6 +40,9 @@ export interface FakeFileOptions {
   // Bytes a read stream can serve before it waits, as the real one waits for
   // pieces that haven't arrived. Defaults to the whole file.
   available?: number;
+  // Where the file starts in the torrent. simulateMetadata() sets it from the
+  // files before it, like the real client.
+  offset?: number;
 }
 
 // A small stand-in for the `mime` package the real client uses.
@@ -91,6 +94,7 @@ export class FakeFile {
   name: string;
   path: string;
   length: number;
+  offset: number;
   downloaded = 0;
   progress = 0;
   // Every piece is on disk. Like the real file, an empty file is done at once.
@@ -109,8 +113,10 @@ export class FakeFile {
     path = name,
     type = typeOf(name),
     available = length,
+    offset = 0,
   }: FakeFileOptions) {
     this.name = name;
+    this.offset = offset;
     this.path = path;
     this.length = length;
     this.type = type;
@@ -193,6 +199,11 @@ export class FakeTorrent extends EventEmitter {
   name: string | undefined = undefined;
   files: FakeFile[] = [];
   length = 0;
+  pieceLength = 16 * 1024;
+  // Like the real one, null until the metadata is in; simulatePieces() fills it.
+  bitfield: { get(index: number): boolean } | null = null;
+  // Pieces simulatePieces() marked verified.
+  verifiedPieces = new Set<number>();
   downloaded = 0;
   uploaded = 0;
   downloadSpeed = 0;
@@ -253,9 +264,15 @@ export class FakeTorrent extends EventEmitter {
     this.files = files.map((file) =>
       file instanceof FakeFile ? file : new FakeFile(file),
     );
-    for (const file of this.files) file.selected = !this.deselect;
+    let offset = 0;
+    for (const file of this.files) {
+      file.selected = !this.deselect;
+      file.offset = offset;
+      offset += file.length;
+    }
     this.length = this.files.reduce((total, file) => total + file.length, 0);
     this.metadata = metadata;
+    this.bitfield = { get: (index) => this.verifiedPieces.has(index) };
     this.emit('metadata');
     if (ready) this.simulateReady();
   }
@@ -293,6 +310,11 @@ export class FakeTorrent extends EventEmitter {
     if (!this.done && this.files.every((each) => each.done)) {
       this.simulateDone();
     }
+  }
+
+  // Pieces, by their index in the torrent, are verified on disk.
+  simulatePieces(indices: Iterable<number>): void {
+    for (const index of indices) this.verifiedPieces.add(index);
   }
 
   simulateDone(): void {

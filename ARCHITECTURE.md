@@ -663,6 +663,22 @@ manual check seeks in a large film to confirm it.
   example when the torrent is removed mid-stream, so the browser sees an error
   rather than a body that is silently cut short.
 
+**Which parts are on disk.** Step 3.8 added
+`GET /api/torrents/:infoHash/files/:index/pieces` (`filePieces()` in
+`server/file-pieces.ts`), for the seek bar's pieces map (3.9). It answers
+`{ length, done, segments }`: the file's pieces, from `file.offset` and
+`torrent.pieceLength`, are split into at most 200 equal segments, and each
+segment is the share of its pieces that `torrent.bitfield` marks verified,
+0 to 1. A piece at either end that the file shares with its neighbours counts
+like the others. A finished file is all ones without reading the bitfield; an
+empty file has no segments. The same `409`/`404`/`400` as the stream route
+apply, the answer has `Cache-Control: no-store`, and reading it selects
+nothing. It is not on the event stream (Decision #21), which every tab gets
+once a second: only an open player needs it, so the player polls it, about
+every 2 seconds, and stops when `done` is true. Media folder files (5.3) are
+always complete, so there is no route for them: a player shows their bar as
+fully downloaded.
+
 WebTorrent also has `client.createServer()`, which serves files over HTTP on
 its own port. The Express route is used instead: one port, our own 404s, and
 it can be tested with supertest.

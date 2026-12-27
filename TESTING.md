@@ -200,6 +200,10 @@ from `FakeWebTorrent.instances`, which is typed as the fake. A test that calls
   once all its bytes are in, and the torrent once every file is. Use it
   where progress or `seeding` over the selection matters (Decisions #18
   and #23)
+- `torrent.simulatePieces([0, 2])` marks pieces verified in
+  `torrent.bitfield`, which exists from `simulateMetadata()` on; pieces are
+  `torrent.pieceLength` (16 KiB) long and each file's `offset` follows the
+  files before it
 - `torrent.simulateDone()` marks every file and the torrent done and emits `done`
 - `torrent.simulateNoPeers(source)` emits `noPeers` with `'tracker'`, `'dht'`,
   `'lsd'` or `'ut_pex'`

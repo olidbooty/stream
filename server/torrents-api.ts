@@ -15,6 +15,7 @@ import { type CodecProbe, rokuIssues } from './codec-probe.js';
 import type { DiskLimit } from './disk-limit.js';
 import { EpisodePrefetch } from './episode-prefetch.js';
 import { EventStream, SSE_HEADERS } from './event-stream.js';
+import { filePieces } from './file-pieces.js';
 import { streamFile } from './file-stream.js';
 import { removeEmptyFolders } from './leftovers.js';
 import { isMagnetURI } from './magnet.js';
@@ -538,6 +539,18 @@ export function torrentsRouter({
       }
     }
     streamFile(req, res, torrent.files[index]);
+  });
+
+  // Step 3.8: which parts of the file are on disk, as up to 200 segments
+  // (FilePieces), for the seek bar's pieces map. Polled by the player rather
+  // than sent on the event stream, since only an open player needs it.
+  // Reading it selects nothing.
+  router.get('/:infoHash/files/:index/pieces', (req, res) => {
+    const found = fileFromParams(req, res);
+    if (!found) return;
+    const { torrent, index } = found;
+    res.set('Cache-Control', 'no-store');
+    res.json(filePieces(torrent, torrent.files[index]));
   });
 
   // Starts downloading another video and its subtitles in the background

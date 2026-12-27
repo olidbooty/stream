@@ -368,6 +368,7 @@ server/leftovers.ts       /api/leftovers: files in DOWNLOAD_DIR no torrent owns
 server/media-folder.ts    /api/media: the read-only MEDIA_DIR folder of your own videos
 server/event-stream.ts    server-sent events broadcaster
 server/file-stream.ts     serves a torrent or media folder file over HTTP with Range support
+server/file-pieces.ts     which parts of a torrent's file are on disk, for the seek bar
 server/magnet.ts          magnet link validation
 server/torrent-sources.ts drops trackers, web seeds and xs= URLs on local addresses
 server/media.ts           classifies a torrent's files and picks the one to play

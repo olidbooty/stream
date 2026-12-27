@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import express, { type Express } from 'express';
 import type WebTorrent from 'webtorrent';
+import { CodecProbe } from './codec-probe.js';
 import { DiskLimit } from './disk-limit.js';
 import { type DeviceInfo, dlnaRouter } from './dlna.js';
 import { leftoversRouter } from './leftovers.js';
@@ -31,6 +32,9 @@ export interface AppOptions {
   // Decision #36: the user's settings, loaded at startup. Without it they
   // start as defaults and are saved in downloadDir.
   settings?: SettingsStore;
+  // Step 4.2c: ffprobe for the Roku marks. One is made unless a test passes
+  // its own; without ffprobe installed it does nothing.
+  probe?: CodecProbe;
 }
 
 // Build the Express app without binding a port, so tests can drive it with supertest.
@@ -43,6 +47,7 @@ export function createApp({
   lanAddresses,
   dlna,
   settings = new SettingsStore(downloadDir),
+  probe = new CodecProbe(),
 }: AppOptions): Express {
   const app = express();
 
@@ -67,7 +72,7 @@ export function createApp({
   });
   app.use(
     '/api/torrents',
-    torrentsRouter({ client, downloadDir, saved, restore, disk }),
+    torrentsRouter({ client, downloadDir, saved, restore, disk, probe }),
   );
   app.use(settingsRouter({ settings, disk }));
   app.use(leftoversRouter({ client, downloadDir }));
@@ -79,7 +84,13 @@ export function createApp({
   app.use(tvRouter({ client, lanAddresses, dlnaName: dlna?.name, dlnaOn }));
   if (dlna) {
     app.use(
-      dlnaRouter({ client, device: dlna, enabled: dlnaOn, lanAddresses }),
+      dlnaRouter({
+        client,
+        device: dlna,
+        enabled: dlnaOn,
+        lanAddresses,
+        probe,
+      }),
     );
   }
 

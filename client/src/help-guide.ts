@@ -53,6 +53,7 @@ export const HELP_SECTIONS: Section[] = [
       'In VLC on the TV, open Browse, then Local network, then “stream on” and the computer’s name. Each torrent is a folder of its videos.',
       'If it isn’t listed, open Settings: Watch on TV shows a playlist address. In VLC choose Stream (or Network Stream), enter it and save it as a favourite.',
       'VLC plays formats browsers often can’t, such as MKV. The TV must be on the same network as the computer.',
+      'On a Roku, open Roku Media Player and pick “stream on” and the computer’s name. Videos it probably can’t play, such as HEVC (x265), say “may not play” after the title, and “Not for Roku” in the file list here.',
     ],
   },
   {

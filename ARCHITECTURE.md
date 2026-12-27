@@ -772,6 +772,36 @@ part of UPnP, and it adds no dependency. VLC 3's `upnp` module
 - **Not done.** No `contentFeatures.dlna.org` headers on the stream route,
   which strict DLNA TVs ask for, and no icon or durations. VLC needs neither.
 
+### Marking files for a Roku
+
+Step 4.2c (Decision #41). Roku Media Player finds the server over DLNA like
+VLC does, but it has no VLC to fall back on, and its own "Supported files"
+screen lists only H.264 or H.262 (MPEG-2) video in MKV, MOV or MP4, VP9 in
+MKV, and AAC, MP3, WAV, AIFF, FLAC, WMA or Ogg audio. An HEVC (x265) MKV
+doesn't play there. Converting while playing was tried by hand and set aside:
+a Mac converted 1080p HEVC to H.264 at about half real time.
+
+- **The verdict** (`server/roku.ts`) is a list of short labels such as
+  `HEVC video` or `DTS audio`, empty when the file should play.
+  `rokuIssuesFromName()` reads the release tags in the file's path, folders
+  included (HEVC, x265, H.265, AV1, XviD, 10-bit, DTS, TrueHD, DD5.1, DDP,
+  AC3, E-AC-3), plus any container other than MKV, MOV or MP4. It works
+  before any data is on disk. `rokuIssuesFromStreams()` judges ffprobe's
+  streams instead: the first video stream that isn't cover art, and the audio
+  track a Roku starts with (the default one, or else the first).
+- **ffprobe** (`server/codec-probe.ts`) stays optional (Decision #17). Only a
+  complete file is probed, from disk (`file:` prefix, so a name can't read as
+  an option), one at a time, in the background; the answer is kept while the
+  server runs and then replaces the name's guess. If ffprobe isn't installed
+  it says so once and the names decide. The Docker image has no ffprobe, so
+  there the names decide.
+- **Where it shows.** Every video in `GET /api/torrents/:infoHash` has a
+  `roku` list, shown as a "Not for Roku (HEVC video)" tag in the page's file
+  list. In DLNA only a Roku sees it, as "(may not play: HEVC video)" after the
+  title, because VLC on a Fire Stick plays these files. A Roku is told apart
+  by `Roku` in its User-Agent (`Roku/DVP-...`), the way Universal Media Server
+  recognises one.
+
 ### Finding the server by name (mDNS)
 
 Step 5.2 (Decision #40). So nobody has to look up the machine's IP address,
@@ -935,7 +965,7 @@ design stays next to the code.
 | 14 | API input limits | Decided | Only v1 magnets (`urn:btih:`) and uploaded `.torrent` files up to 10 MiB. No v2-only magnets, no `.torrent` URLs, no multipart uploads. See [Adding torrents safely](#adding-torrents-safely) |
 | 15 | Magnet metadata can stay pending forever | Decided | Show it, never give up automatically. A torrent with no connected peer after WebTorrent's 30-second `noPeers` check reports state `noPeers` and keeps searching; the user removes it. DHT and tracker lookups can take minutes and a rare torrent's seeder may come back later, and giving up would delete partial data. See [State and events](#state-and-events) |
 | 16 | File paths from a hostile `.torrent` | Decided | Safe as is: `parse-torrent` joins each path from the root and strips it, so `../../etc/x` becomes `etc/x` and files stay inside `DOWNLOAD_DIR`. Checked in 2.3. See [Metadata](#metadata) |
-| 17 | Media classification is by extension only | Decided | The browser decides: the player reports the `<video>` error with the file name and container (done in 4.2a). In 4.2b, if `ffprobe` is installed, the server will also probe codecs through the stream URL (only the header pieces are fetched) so the UI can warn before playing; it stays optional. Extension-only classification remains the first guess |
+| 17 | Media classification is by extension only | Decided | The browser decides: the player reports the `<video>` error with the file name and container (done in 4.2a). In 4.2b, if `ffprobe` is installed, the server will also probe codecs through the stream URL (only the header pieces are fetched) so the UI can warn before playing; it stays optional. Extension-only classification remains the first guess. 4.2c probes complete files from disk for the Roku marks; 4.2b can reuse that probe |
 | 18 | Whole torrent is downloaded, not just the chosen file | Decided | Download the chosen video and its subtitles only: add torrents with `deselect: true`, then select `mainFile` and its subtitles; picking another video selects it too. Streaming still fetches any range played. Implemented in 3.3 |
 | 19 | Main-file heuristics are unproven | Decided | Accepted for now: a sample is under 25% of the largest video, main-sized is at least a third. `.ts` (MPEG-TS) also matches TypeScript sources, and video inside `.rar`/`.zip` isn't found. Revisit after the manual tests with real torrents. See [Choosing the media file](#choosing-the-media-file) |
 | 20 | Subtitles need work before playback | Decided | Serve `.vtt` as is and convert `.srt` to WebVTT on the server (UTF-8, falling back to Windows-1252). Match subtitles to a video by file name with an optional language code (`Sintel.en.srt` → `Sintel.mp4`, `en`). No `.ass`/`.ssa` or embedded MKV subtitles in M4. Implemented in 3.4: `GET .../files/:index/subtitles.vtt` (`server/subtitles.ts`) serves them, files above 2 MiB get `413`, and the player adds one `<track>` per match |
@@ -959,3 +989,4 @@ design stays next to the code.
 | 38 | Cleaning up files no torrent owns | Decided | Listed under Settings (`GET /api/leftovers`) with a Delete button per entry, never deleted automatically at startup, since `DOWNLOAD_DIR` may hold the user's own files (owner, 30 Oct 26). Nothing is listed while a torrent lacks its file list. Removing a multi-file torrent also removes its empty folders (#35). Step 4.3. See [Leftover files](#leftover-files) |
 | 39 | How the server is packaged for an always-on box | Decided | A two-stage Docker image (`node:24-bookworm` to build, `-slim` to run, as the `node` user, `DOWNLOAD_DIR` a volume at `/downloads`, health check on `/api/client`) and a compose file with host networking, because DLNA and LSD multicast don't cross the bridge network; a bridge variant without DLNA for Docker Desktop. Built on the box with `docker compose up -d --build`; publishing images to GitHub Container Registry is a later step, 5.1a (owner, 27 Dec 26). Step 5.1. See [Running in Docker](#running-in-docker) |
 | 40 | How other devices find the server without its IP address | Decided | mDNS: answer lookups of `stream.local` (or `stream-2.local` if taken) on UDP 5353, hand-written on `node:dgram` with `dns-packet` for the messages, only on LAN networks; on by default, `MDNS=0` turns it off. A QR code of the LAN IP address is printed at startup as the fallback for devices that can't resolve `.local`. Port stays 1234. See [Finding the server by name](#finding-the-server-by-name-mdns) |
+| 41 | How to warn about files a Roku can't play | Decided | Mark them, don't convert them (converting live ran at about half real time on the owner's Mac). Guess from the file name, then use ffprobe's answer once the file is complete, if ffprobe is installed. Show it in the page for every video, and in DLNA only to a Roku (User-Agent), since VLC plays these files. See [Marking files for a Roku](#marking-files-for-a-roku) |

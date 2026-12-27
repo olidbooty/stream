@@ -427,6 +427,7 @@ describe('/api/torrents', () => {
           sample: false,
           episode: null,
           subtitles: [{ index: 1, language: 'en' }],
+          roku: [],
         },
         {
           index: 1,
@@ -438,6 +439,7 @@ describe('/api/torrents', () => {
           sample: false,
           episode: null,
           subtitles: [],
+          roku: [],
         },
         {
           index: 2,
@@ -449,6 +451,7 @@ describe('/api/torrents', () => {
           sample: false,
           episode: null,
           subtitles: [],
+          roku: [],
         },
       ]);
       expect(res.body).toMatchObject({ mainFile: 0, videos: [0] });
@@ -473,6 +476,7 @@ describe('/api/torrents', () => {
           sample: false,
           episode: null,
           subtitles: [],
+          roku: [],
         },
       ]);
       expect(res.body).toMatchObject({ mainFile: 0, videos: [0] });
@@ -509,6 +513,34 @@ describe('/api/torrents', () => {
       ]);
       expect(res.body.mainFile).toBe(3);
       expect(res.body.videos).toEqual([3, 0, 2]);
+    });
+
+    it('marks videos a Roku probably cannot play (step 4.2c)', async () => {
+      client.torrents[0].simulateMetadata({
+        name: 'Film',
+        files: [
+          {
+            name: 'Film.x265.DTS.mkv',
+            path: 'Film/Film.x265.DTS.mkv',
+            length: 2000,
+          },
+          { name: 'Film.x264.mp4', path: 'Film/Film.x264.mp4', length: 1500 },
+          {
+            name: 'Film.x265.en.srt',
+            path: 'Film/Film.x265.en.srt',
+            length: 50,
+          },
+        ],
+      });
+
+      const res = await request(app).get(`/api/torrents/${HASH}`);
+
+      const files: TorrentFileInfo[] = res.body.files;
+      expect(files.map(({ roku }) => roku)).toEqual([
+        ['HEVC video', 'DTS audio'],
+        [],
+        [],
+      ]);
     });
 
     it('reports no main file for a torrent without video', async () => {

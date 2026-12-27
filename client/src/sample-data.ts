@@ -47,6 +47,7 @@ export function sampleDetail(
         sample: false,
         episode: null,
         subtitles: [],
+        roku: [],
       },
       {
         index: 1,
@@ -58,6 +59,7 @@ export function sampleDetail(
         sample: false,
         episode: null,
         subtitles: [{ index: 0, language: 'de' }],
+        roku: [],
       },
       {
         index: 2,
@@ -69,6 +71,7 @@ export function sampleDetail(
         sample: false,
         episode: null,
         subtitles: [],
+        roku: ['HEVC video'],
       },
       {
         index: 3,
@@ -80,6 +83,7 @@ export function sampleDetail(
         sample: true,
         episode: null,
         subtitles: [],
+        roku: [],
       },
     ],
     videos: [1, 2, 3],

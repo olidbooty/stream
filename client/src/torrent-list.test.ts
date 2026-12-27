@@ -171,6 +171,10 @@ describe('torrentList', () => {
       expect(files.querySelector('[data-index="2"]')?.textContent).toContain(
         'May not play',
       );
+      expect(files.querySelector('[data-index="2"]')?.textContent).toContain(
+        'Not for Roku (HEVC video)',
+      );
+      expect(main.textContent).not.toContain('Roku');
       expect(files.querySelector('[data-index="3"]')?.textContent).toContain(
         'Sample',
       );

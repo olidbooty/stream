@@ -11,6 +11,7 @@ import parseTorrent, {
 } from 'parse-torrent';
 import type WebTorrent from 'webtorrent';
 import type { Torrent } from 'webtorrent';
+import { type CodecProbe, rokuIssues } from './codec-probe.js';
 import type { DiskLimit } from './disk-limit.js';
 import { EpisodePrefetch } from './episode-prefetch.js';
 import { EventStream, SSE_HEADERS } from './event-stream.js';
@@ -75,6 +76,9 @@ export interface TorrentsRouterOptions {
   // Decision #36: pauses downloads and refuses new torrents at the disk
   // limit. Without it there is no limit.
   disk?: DiskLimit;
+  // Step 4.2c: reads complete videos' codecs for the Roku marks. Without it
+  // the marks come from file names.
+  probe?: CodecProbe;
 }
 
 // Answered when adding or resuming a torrent at the disk limit.
@@ -125,6 +129,9 @@ export interface TorrentFileInfo extends FileMedia {
   // For a video, the subtitle files that go with it (Decision #20); empty
   // for anything else.
   subtitles: SubtitleMatch[];
+  // Step 4.2c: for a video, why a Roku probably can't play it, such as
+  // "HEVC video"; empty when it should play there, and for anything else.
+  roku: string[];
 }
 
 // One torrent with its files. files and videos are null while the metadata
@@ -149,6 +156,7 @@ interface Tracking {
   watch: TorrentWatch;
   selection: TorrentSelection;
   disk?: DiskLimit;
+  probe?: CodecProbe;
   // selectMedia() per torrent: the file list never changes once known, and
   // the list is summarised every second.
   media: WeakMap<Torrent, MediaSelection<MediaFileInput>>;
@@ -221,6 +229,9 @@ function describe(torrent: Torrent, tracking: Tracking): TorrentDetail {
       subtitles: isVideoFile(file.name)
         ? matchSubtitles(files, file.index)
         : [],
+      roku: isVideoFile(file.name)
+        ? rokuIssues(torrent, file.index, tracking.probe)
+        : [],
     })),
     videos,
   };
@@ -242,6 +253,7 @@ export function torrentsRouter({
   saved,
   restore = [],
   disk,
+  probe,
 }: TorrentsRouterOptions): Router {
   const router = Router();
   const watch = new TorrentWatch(client);
@@ -278,6 +290,7 @@ export function torrentsRouter({
     selection,
     media: new WeakMap(),
     disk,
+    probe,
   };
   if (disk) {
     disk.downloading = (torrent) => {

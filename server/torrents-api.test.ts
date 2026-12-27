@@ -428,6 +428,7 @@ describe('/api/torrents', () => {
           episode: null,
           subtitles: [{ index: 1, language: 'en' }],
           roku: [],
+          next: null,
         },
         {
           index: 1,
@@ -440,6 +441,7 @@ describe('/api/torrents', () => {
           episode: null,
           subtitles: [],
           roku: [],
+          next: null,
         },
         {
           index: 2,
@@ -452,6 +454,7 @@ describe('/api/torrents', () => {
           episode: null,
           subtitles: [],
           roku: [],
+          next: null,
         },
       ]);
       expect(res.body).toMatchObject({ mainFile: 0, videos: [0] });
@@ -477,6 +480,7 @@ describe('/api/torrents', () => {
           episode: null,
           subtitles: [],
           roku: [],
+          next: null,
         },
       ]);
       expect(res.body).toMatchObject({ mainFile: 0, videos: [0] });
@@ -1121,6 +1125,20 @@ describe('/api/torrents', () => {
 
       torrent.simulateFileDownload(0, 1000);
       expect(selectedFiles()).toEqual([true, true, true, true, false]);
+    });
+
+    it('gives each episode the one after it, for the player (step 3.15)', async () => {
+      client.torrents[0].simulateMetadata({ name: 'Show', files: SEASON });
+
+      const { files } = await detail();
+
+      expect(files.map((file: { next: number | null }) => file.next)).toEqual([
+        2,
+        null,
+        null,
+        null,
+        null,
+      ]);
     });
 
     it('resumes a paused torrent streamed with ?play', async () => {

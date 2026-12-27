@@ -450,6 +450,27 @@ h2 {
   background: var(--color-video-backdrop);
 }
 
+.video-player__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.video-player__next-title {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.video-player__next-countdown {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .video-player__status[data-tone="info"] {
   margin: 0;
   color: var(--color-state-connecting);

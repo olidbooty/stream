@@ -166,6 +166,13 @@ once for a `.torrent` upload, on `metadata` for a magnet link.
   `CD2`), so a film's second copy (`.mp4` and `.mkv`, `720p` and `1080p`)
   isn't fetched. An unrecognised numbered pack with a gap (`Episode 2`
   then `Episode 10`) stops there until the later one is played.
+- **Play next** (step 3.15). Each video in `GET /api/torrents/:infoHash`
+  carries `next`, the index `nextEpisode()` gives it, and each media folder
+  video the `next` id (5.3). When a video ends the browser player shows
+  "Next: ..." with a 10-second countdown, Play now and Cancel, then opens the
+  next one's player address, which starts by itself. Pressing Play or
+  seeking back cancels it. The TV routes need nothing: VLC plays the
+  playlist on, and DLNA leaves it to the TV.
 - **Streaming is separate.** A read stream fetches the range being played
   whether or not its file is selected, so any file plays at once. The
   selection only decides what keeps downloading in the background.

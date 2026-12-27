@@ -114,6 +114,14 @@ describe('listVideos', () => {
     ]);
     expect(videos[2].sample).toBe(true);
     expect(videos[3].episode?.episode).toBe(1);
+    // Step 3.15: what the player offers when each one ends.
+    expect(videos.map((video) => video.next)).toEqual([
+      null,
+      null,
+      null,
+      videos[4].id,
+      null,
+    ]);
   });
 });
 

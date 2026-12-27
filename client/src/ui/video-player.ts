@@ -27,6 +27,17 @@ export interface PlayerStatusAction {
   onClick(): void;
 }
 
+// The episode offered once the video ends (step 3.15), with how many seconds
+// are left before it starts.
+export interface UpNext {
+  title: string;
+  href: string;
+  seconds: number;
+  // Play now was pressed. It is a link to href, so the page goes there too.
+  onPlay(): void;
+  onCancel(): void;
+}
+
 export interface VideoPlayer {
   element: HTMLElement;
   video: HTMLVideoElement;
@@ -39,6 +50,8 @@ export interface VideoPlayer {
   setStats(text: string): void;
   // A warning that the download isn't keeping up (step 3.5), or null.
   setHealth(message: string | null): void;
+  // The "Next: ..." countdown, or null to hide it.
+  setUpNext(next: UpNext | null): void;
 }
 
 // The player view: a native <video> with controls, its subtitle tracks, a
@@ -80,6 +93,11 @@ export function videoPlayer({
   });
   health.hidden = true;
   const stats = el('p', { className: 'video-player__stats' });
+  // Announced once, when it appears; the seconds left tick in their own
+  // element, hidden from screen readers so they aren't read every second.
+  const upNext = el('div', { className: 'video-player__next' });
+  upNext.hidden = true;
+  let upNextShown: UpNext | null = null;
 
   const element = el(
     'section',
@@ -91,6 +109,7 @@ export function videoPlayer({
       el('h2', { className: 'video-player__title', text: title }),
     ),
     video,
+    upNext,
     status,
     health,
     stats,
@@ -119,6 +138,43 @@ export function videoPlayer({
       if (health.textContent === (message ?? '')) return;
       health.textContent = message ?? '';
       health.hidden = message === null;
+    },
+    setUpNext(next) {
+      if (!next) {
+        upNextShown = null;
+        upNext.replaceChildren();
+        upNext.hidden = true;
+        return;
+      }
+      const countdown = `Starts in ${next.seconds} s`;
+      if (upNextShown?.href === next.href) {
+        const left = upNext.querySelector('.video-player__next-countdown');
+        if (left) left.textContent = countdown;
+        upNextShown = next;
+        return;
+      }
+      upNextShown = next;
+      const play = linkButton({
+        label: 'Play now',
+        href: next.href,
+        variant: 'primary',
+      });
+      play.addEventListener('click', () => upNextShown?.onPlay());
+      upNext.replaceChildren(
+        el(
+          'p',
+          { className: 'video-player__next-title', attrs: { role: 'status' } },
+          `Next: ${next.title}`,
+        ),
+        el('span', {
+          className: 'video-player__next-countdown',
+          text: countdown,
+          attrs: { 'aria-hidden': 'true' },
+        }),
+        play,
+        button({ label: 'Cancel', onClick: () => upNextShown?.onCancel() }),
+      );
+      upNext.hidden = false;
     },
   };
 }

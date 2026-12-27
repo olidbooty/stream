@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MediaVideo } from '../../server/media-folder.js';
 import { ApiError } from './api.js';
-import { createPlayer, PEER_WAIT_MS, SLOW_WARN_MS } from './player.js';
+import {
+  createPlayer,
+  PEER_WAIT_MS,
+  SLOW_WARN_MS,
+  UP_NEXT_SECONDS,
+} from './player.js';
 import { SAMPLE_HASH, sampleDetail, sampleSummary } from './sample-data.js';
 
 // jsdom can't play media: load(), pause() and play() only log "not
@@ -29,6 +34,7 @@ const MEDIA_VIDEO: MediaVideo = {
   title: 'Holiday',
   subtitles: [{ id: 'fedcba9876543210', language: 'en' }],
   roku: [],
+  next: null,
 };
 
 // The player's clock, for the slow-download warning's delay.
@@ -526,5 +532,154 @@ describe('createPlayer', () => {
 
     expect(first.hasAttribute('src')).toBe(false);
     expect(document.querySelectorAll('video')).toHaveLength(1);
+  });
+
+  describe('the next episode (step 3.15)', () => {
+    // Sintel.mp4 (index 1) with Sintel.mkv (index 2) as its next episode.
+    function withNext() {
+      const detail = sampleDetail();
+      const files = detail.files ?? [];
+      files[1] = { ...files[1], next: 2 };
+      files[2] = {
+        ...files[2],
+        episode: {
+          show: 'Sintel',
+          season: 1,
+          episode: 2,
+          lastEpisode: 2,
+          name: null,
+          title: 'Sintel S01E02',
+        },
+      };
+      const navigate = vi.fn();
+      const api = {
+        getTorrent: vi.fn().mockResolvedValue(detail),
+        selectFile: vi.fn().mockResolvedValue(undefined),
+        resumeTorrent: vi.fn().mockResolvedValue(undefined),
+        getMediaFolder: vi.fn(),
+      };
+      const player = createPlayer({ api, navigate });
+      document.body.append(player.element);
+      return { player, navigate };
+    }
+    const upNext = () =>
+      document.querySelector('.video-player__next') as HTMLElement;
+
+    it('counts down when the video ends, then goes to the next one', async () => {
+      vi.useFakeTimers();
+      const { player, navigate } = withNext();
+      await player.open({ infoHash: SAMPLE_HASH, index: 1 });
+      expect(upNext().hidden).toBe(true);
+
+      fire('ended');
+
+      expect(upNext().hidden).toBe(false);
+      expect(upNext().textContent).toContain('Next: Sintel S01E02');
+      expect(upNext().textContent).toContain(`Starts in ${UP_NEXT_SECONDS} s`);
+      vi.advanceTimersByTime(1000);
+      expect(upNext().textContent).toContain(
+        `Starts in ${UP_NEXT_SECONDS - 1} s`,
+      );
+      vi.advanceTimersByTime((UP_NEXT_SECONDS - 1) * 1000 - 1);
+      expect(navigate).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(navigate).toHaveBeenCalledWith(`#play/${SAMPLE_HASH}/2`);
+
+      // The next video starts by itself; one opened from a link doesn't.
+      vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+      await player.open({ infoHash: SAMPLE_HASH, index: 2 });
+      expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+      await player.open({ infoHash: SAMPLE_HASH, index: 1 });
+      expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('Play now links to the next one, which then starts by itself', async () => {
+      vi.useFakeTimers();
+      const { player, navigate } = withNext();
+      await player.open({ infoHash: SAMPLE_HASH, index: 1 });
+      fire('ended');
+
+      const play = upNext().querySelector('a') as HTMLAnchorElement;
+      expect(play.textContent).toBe('Play now');
+      expect(play.getAttribute('href')).toBe(`#play/${SAMPLE_HASH}/2`);
+      play.addEventListener('click', (event) => event.preventDefault());
+      play.click();
+      vi.advanceTimersByTime(UP_NEXT_SECONDS * 1000);
+      expect(navigate).not.toHaveBeenCalled();
+
+      vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+      await player.open({ infoHash: SAMPLE_HASH, index: 2 });
+      expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops on Cancel, or when the video is played again', async () => {
+      vi.useFakeTimers();
+      const { player, navigate } = withNext();
+      await player.open({ infoHash: SAMPLE_HASH, index: 1 });
+
+      fire('ended');
+      (
+        [...upNext().querySelectorAll('button')].find(
+          (each) => each.textContent === 'Cancel',
+        ) as HTMLButtonElement
+      ).click();
+      expect(upNext().hidden).toBe(true);
+
+      fire('ended');
+      fire('play');
+      expect(upNext().hidden).toBe(true);
+
+      vi.advanceTimersByTime(UP_NEXT_SECONDS * 1000);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('stops when the player closes', async () => {
+      vi.useFakeTimers();
+      const { player, navigate } = withNext();
+      await player.open({ infoHash: SAMPLE_HASH, index: 1 });
+      fire('ended');
+
+      player.close();
+      vi.advanceTimersByTime(UP_NEXT_SECONDS * 1000);
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('offers nothing after the last episode', async () => {
+      const { player } = setup();
+      await player.open({ infoHash: SAMPLE_HASH, index: 1 });
+
+      fire('ended');
+
+      expect(upNext().hidden).toBe(true);
+    });
+
+    it('goes to the next video of the media folder', async () => {
+      vi.useFakeTimers();
+      const second: MediaVideo = {
+        ...MEDIA_VIDEO,
+        id: '1111111111111111',
+        title: 'Holiday 2',
+      };
+      const navigate = vi.fn();
+      const api = {
+        getTorrent: vi.fn(),
+        selectFile: vi.fn(),
+        resumeTorrent: vi.fn(),
+        getMediaFolder: vi.fn().mockResolvedValue({
+          on: true,
+          videos: [{ ...MEDIA_VIDEO, next: second.id }, second],
+        }),
+      };
+      const player = createPlayer({ api, navigate });
+      document.body.append(player.element);
+      await player.open({ mediaId: MEDIA_VIDEO.id });
+
+      fire('ended');
+      expect(upNext().textContent).toContain('Next: Holiday 2');
+      vi.advanceTimersByTime(UP_NEXT_SECONDS * 1000);
+
+      expect(navigate).toHaveBeenCalledWith('#play/media/1111111111111111');
+    });
   });
 });

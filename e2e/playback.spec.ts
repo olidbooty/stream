@@ -1,3 +1,6 @@
+import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import WebTorrent, { type Torrent } from 'webtorrent';
@@ -9,6 +12,16 @@ const clip = fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url));
 
 let seeder: WebTorrent;
 let magnet: string;
+// Step 3.15: a two-episode season made of the same clip.
+let seasonMagnet: string;
+let seasonDir: string;
+
+function seed(input: string): Promise<Torrent> {
+  return new Promise<Torrent>((resolve, reject) => {
+    seeder.once('error', reject);
+    seeder.seed(input, { announce: [] }, resolve);
+  });
+}
 
 test.beforeAll(async () => {
   seeder = new WebTorrent({
@@ -18,20 +31,28 @@ test.beforeAll(async () => {
     webSeeds: false,
     torrentPort: 0,
   });
-  const torrent = await new Promise<Torrent>((resolve, reject) => {
-    seeder.once('error', reject);
-    seeder.seed(clip, { announce: [] }, resolve);
-  });
+  const torrent = await seed(clip);
+  seasonDir = await mkdtemp(join(tmpdir(), 'stream-e2e-'));
+  // A folder, so the torrent is named after it.
+  const folder = join(seasonDir, 'Show S01');
+  await mkdir(folder);
+  for (const name of ['Show S01E01.webm', 'Show S01E02.webm']) {
+    await copyFile(clip, join(folder, name));
+  }
+  const season = await seed(folder);
   const address = seeder.address();
   if (!address || typeof address !== 'object') {
     throw new Error('the seeder is not listening');
   }
-  // No tr= trackers, so the test torrent is never announced anywhere.
-  magnet = `magnet:?xt=urn:btih:${torrent.infoHash}&dn=clip.webm&x.pe=127.0.0.1:${address.port}`;
+  // No tr= trackers, so the test torrents are never announced anywhere.
+  const peer = `x.pe=127.0.0.1:${address.port}`;
+  magnet = `magnet:?xt=urn:btih:${torrent.infoHash}&dn=clip.webm&${peer}`;
+  seasonMagnet = `magnet:?xt=urn:btih:${season.infoHash}&dn=Show%20S01&${peer}`;
 });
 
 test.afterAll(async () => {
   await new Promise<void>((resolve) => seeder.destroy(() => resolve()));
+  await rm(seasonDir, { recursive: true, force: true });
 });
 
 test('plays a video added by magnet link', async ({ page }) => {
@@ -71,4 +92,46 @@ test('plays a video added by magnet link', async ({ page }) => {
       width: element.videoWidth,
     })),
   ).toEqual({ paused: false, error: null, width: 320 });
+});
+
+test('plays the next episode when one ends', async ({ page }) => {
+  await page.goto('/');
+  const help = page.getByRole('dialog');
+  if (await help.isVisible()) {
+    await help.getByRole('button', { name: 'Close' }).click();
+  }
+
+  await page.getByLabel('Magnet link').fill(seasonMagnet);
+  await page.getByRole('button', { name: 'Add magnet' }).click();
+  const play = page
+    .locator('.torrent', { hasText: 'Show S01' })
+    .getByRole('link', { name: 'Play' });
+  await expect(play).toBeVisible({ timeout: 60_000 });
+  await play.click();
+  await expect(
+    page.getByRole('heading', { name: 'Show S01E01' }),
+  ).toBeVisible();
+
+  const video = page.locator('video');
+  // The page has been clicked, as it would be by someone watching. Start
+  // near the end so it ends quickly.
+  await video.evaluate(async (element: HTMLVideoElement) => {
+    await element.play();
+    element.currentTime = 4.5;
+  });
+  await expect(page.getByText('Next: Show S01E02')).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByRole('link', { name: 'Play now' })).toBeVisible();
+
+  // The countdown runs out, and the next episode opens and plays by itself.
+  await expect(page.getByRole('heading', { name: 'Show S01E02' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect
+    .poll(
+      () => video.evaluate((element: HTMLVideoElement) => element.currentTime),
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(1);
 });

@@ -1,9 +1,11 @@
+import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   HELP_SECTIONS,
   HELP_SEEN_KEY,
-  helpGuide,
+  HelpGuide,
   isHelpShortcut,
+  type SeenStorage,
 } from './help-guide.js';
 
 // jsdom has no showModal() or close(); stand in for the browser's.
@@ -17,9 +19,30 @@ beforeEach(() => {
   };
 });
 
+const hosts: HTMLElement[] = [];
+
 afterEach(() => {
+  // Unmounted, so no guide is left listening for "?".
+  for (const host of hosts.splice(0)) render(null, host);
   document.body.replaceChildren();
 });
+
+// The Help button and its dialog, as the page header renders them.
+function helpGuide(storage: SeenStorage | null = null) {
+  const host = document.createElement('div');
+  hosts.push(host);
+  document.body.append(host);
+  render(<HelpGuide storage={storage} />, host);
+  const dialogs = document.querySelectorAll<HTMLDialogElement>('dialog');
+  return {
+    button: host.querySelector('button') as HTMLButtonElement,
+    dialog: dialogs[dialogs.length - 1],
+  };
+}
+
+function pressKey(key: string, target: EventTarget = document.body) {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+}
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
@@ -30,12 +53,13 @@ function memoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
-describe('helpGuide', () => {
+describe('HelpGuide', () => {
   it('opens from the Help button and closes from it again', () => {
-    const guide = helpGuide(document.body);
-    document.body.append(guide.button);
+    const guide = helpGuide();
     expect(guide.button.textContent).toBe('Help');
+    expect(guide.button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(guide.button.getAttribute('aria-expanded')).toBe('false');
+    expect(guide.dialog.open).toBe(false);
 
     guide.button.click();
     expect(guide.dialog.open).toBe(true);
@@ -48,8 +72,8 @@ describe('helpGuide', () => {
   });
 
   it('shows every section, named by its title, with Close focused', () => {
-    const guide = helpGuide(document.body);
-    guide.open();
+    const guide = helpGuide();
+    guide.button.click();
     const headings = Array.from(
       guide.dialog.querySelectorAll('h3'),
       (h) => h.textContent,
@@ -63,48 +87,60 @@ describe('helpGuide', () => {
   });
 
   it('closes with Close and with a click on the backdrop, not inside', () => {
-    const guide = helpGuide(document.body);
-    guide.open();
+    const guide = helpGuide();
+    guide.button.click();
     guide.dialog.querySelector('li')!.click();
     expect(guide.dialog.open).toBe(true);
 
     guide.dialog.click();
     expect(guide.dialog.open).toBe(false);
 
-    guide.open();
+    guide.button.click();
     (document.activeElement as HTMLButtonElement).click();
     expect(guide.dialog.open).toBe(false);
   });
 
   it('resets the Help button when Escape closes the dialog', () => {
-    const guide = helpGuide(document.body);
-    guide.open();
+    const guide = helpGuide();
+    guide.button.click();
     guide.dialog.close();
     expect(guide.button.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('opens and closes with ?, but not while typing', async () => {
+    const guide = helpGuide();
+    // The listener is added after the first paint.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    pressKey('?');
+    expect(guide.dialog.open).toBe(true);
+    pressKey('?');
+    expect(guide.dialog.open).toBe(false);
+    const input = document.createElement('input');
+    document.body.append(input);
+    pressKey('?', input);
+    expect(guide.dialog.open).toBe(false);
+  });
+
   it('opens on the first visit only', () => {
     const storage = memoryStorage();
-    const first = helpGuide(document.body);
-    first.openOnFirstVisit(storage);
+    const first = helpGuide(storage);
     expect(first.dialog.open).toBe(true);
     expect(storage.values.get(HELP_SEEN_KEY)).toBe('1');
+    first.dialog.close();
 
-    const second = helpGuide(document.body);
-    second.openOnFirstVisit(storage);
+    const second = helpGuide(storage);
     expect(second.dialog.open).toBe(false);
   });
 
   it('stays closed when storage is missing or blocked', () => {
-    const guide = helpGuide(document.body);
-    guide.openOnFirstVisit(null);
-    guide.openOnFirstVisit({
+    expect(helpGuide(null).dialog.open).toBe(false);
+    const blocked = helpGuide({
       getItem: () => {
         throw new Error('blocked');
       },
       setItem: () => {},
     });
-    expect(guide.dialog.open).toBe(false);
+    expect(blocked.dialog.open).toBe(false);
   });
 });
 

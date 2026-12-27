@@ -10,13 +10,14 @@ npm run coverage    # run with v8 coverage (report in coverage/)
 
 ## Layout and environments
 
-Test files sit next to the code they cover and end in `.test.ts`.
+Test files sit next to the code they cover and end in `.test.ts`, or
+`.test.tsx` when they render Preact components with JSX.
 `vitest.config.ts` splits them into two projects:
 
 | Project  | Environment | Files                                      |
 | -------- | ----------- | ------------------------------------------ |
 | `server` | node        | `server/**/*.test.ts`                      |
-| `client` | jsdom       | `client/**/*.test.ts`, `test/**/*.test.ts` |
+| `client` | jsdom       | `client/**/*.test.{ts,tsx}`, `test/**/*.test.ts` |
 
 ## Server tests
 
@@ -65,9 +66,9 @@ function rather than reading the real network interfaces.
 
 ## Client tests
 
-`client/src/main.ts` is the entry point and runs as soon as it is imported,
+`client/src/main.tsx` is the entry point and runs as soon as it is imported,
 so don't test it directly. Put logic in its own modules that take what they
-need as arguments (a root element, an API helper) and keep `main.ts`
+need as arguments (a root element, an API helper) and keep `main.tsx`
 to wiring them together. Then a test builds its own DOM:
 
 ```ts
@@ -90,6 +91,24 @@ it('adds a magnet link', async () => {
 });
 ```
 
+A component in `client/src/ui/` is tested by rendering it into a host
+element with Preact's `render()`, then rendering it again with new props to
+check what changes and what stays (see `client/src/ui/components.test.tsx`):
+
+```tsx
+const host = document.createElement('div');
+render(<StatusBanner message={null} />, host);
+const banner = host.firstElementChild as HTMLElement;
+render(<StatusBanner message="Connection lost" />, host);
+expect(banner.hidden).toBe(false);
+```
+
+Render `null` into the host in `afterEach`, so effects such as the Help
+guide's `?` listener are removed. `client/src/test-setup.ts` makes Preact
+render a hook's state change at once instead of on the next microtask, so a
+test can check the page straight after a click. Effects from `useEffect` still
+run after a paint; the Help guide test waits for its key listener.
+
 The browser doesn't run WebTorrent (see [ARCHITECTURE.md](ARCHITECTURE.md)),
 so client tests stub the server's API rather than mocking WebTorrent: pass
 the module a fake `api` object (see `client/src/torrent-list.test.ts`), or
@@ -103,7 +122,7 @@ jsdom lacks three browser APIs the page uses:
   function, so `client/src/live-updates.test.ts` passes a fake that opens,
   sends events, drops (the browser retries by itself) or refuses (a `503`,
   after which the browser gives up), and switches `document.visibilityState`.
-- **`<dialog>`'s `showModal()` and `close()`.** `client/src/ui/components.test.ts`
+- **`<dialog>`'s `showModal()` and `close()`.** `client/src/ui/components.test.tsx`
   stands in for them on `HTMLDialogElement.prototype`.
 - **Media playback.** jsdom's `<video>` never loads or plays, and `load()` and
   `pause()` only log "not implemented". `client/src/player.test.ts` stubs
@@ -235,7 +254,7 @@ The component gallery (`client/gallery/`, see
 [README](README.md#component-gallery)) is the visual check for UI changes:
 open it with `npm run dev` at `/gallery/` and look at the states you touched,
 in light and dark and at phone width. When you add a component or a state,
-add an entry to `client/src/gallery/entries.ts`.
+add an entry to `client/src/gallery/entries.tsx`.
 
 Two tests keep it honest without screenshots:
 

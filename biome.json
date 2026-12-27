@@ -37,7 +37,7 @@
   },
   "overrides": [
     {
-      "includes": ["**/*.test.ts", "test/**"],
+      "includes": ["**/*.test.ts", "**/*.test.tsx", "test/**"],
       "linter": {
         "rules": {
           "style": {

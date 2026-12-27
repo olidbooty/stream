@@ -1,3 +1,4 @@
+import { createRef, render } from 'preact';
 import type { MediaVideo } from '../../server/media-folder.js';
 import type {
   TorrentDetail,
@@ -22,9 +23,15 @@ import {
   pictureMissingProblem,
 } from './media-error.js';
 import { mediaPlayHref, type PlayRoute, playHref } from './player-route.js';
-import { linkButton } from './ui/button.js';
+import { LinkButton } from './ui/button.js';
 import { el } from './ui/dom.js';
-import { type VideoPlayer, videoPlayer } from './ui/video-player.js';
+import {
+  type PlayerStatusAction,
+  type PlayerStatusTone,
+  type UpNext,
+  VideoPlayer,
+  type VideoPlayerProps,
+} from './ui/video-player.js';
 
 // How long a <video> can sit in `waiting` before the status blames the swarm
 // rather than ordinary buffering.
@@ -40,6 +47,21 @@ interface NextVideo {
   title: string;
   href: string;
 }
+
+// What wire() changes on the video player the page shows.
+interface Screen {
+  video: HTMLVideoElement;
+  setStatus(
+    message: string | null,
+    tone?: PlayerStatusTone,
+    action?: PlayerStatusAction,
+  ): void;
+  setStats(text: string): void;
+  setHealth(message: string | null): void;
+  setUpNext(next: UpNext | null): void;
+}
+
+type VideoView = Omit<VideoPlayerProps, 'videoRef' | 'backHref'>;
 
 export interface PlayerOptions {
   api: Pick<
@@ -107,6 +129,34 @@ export function createPlayer({
   },
 }: PlayerOptions): Player {
   const element = el('div', { className: 'player' });
+  // What the player shows: nothing, a note, or a video. Each video gets its
+  // own key, so a new one never reuses the last one's <video>.
+  let view:
+    | { kind: 'none' }
+    | { kind: 'note'; text: string }
+    | { kind: 'video'; key: number; props: VideoView } = { kind: 'none' };
+  let mounted = 0;
+  const videoRef = createRef<HTMLVideoElement>();
+
+  function draw(): void {
+    render(
+      view.kind === 'note' ? (
+        <div class="player__note">
+          <p>{view.text}</p>
+          <LinkButton href={backHref}>Back to torrents</LinkButton>
+        </div>
+      ) : view.kind === 'video' ? (
+        <VideoPlayer
+          key={view.key}
+          {...view.props}
+          backHref={backHref}
+          videoRef={videoRef}
+        />
+      ) : null,
+      element,
+    );
+  }
+
   let current: {
     infoHash: string;
     // Takes the latest from the event stream.
@@ -122,14 +172,31 @@ export function createPlayer({
   let autoplayHref: string | null = null;
 
   function note(text: string): void {
-    element.replaceChildren(
-      el(
-        'div',
-        { className: 'player__note' },
-        el('p', { text }),
-        linkButton({ label: 'Back to torrents', href: backHref }),
-      ),
-    );
+    view = { kind: 'note', text };
+    draw();
+  }
+
+  // Shows a new video player and returns what wire() drives it with.
+  function mount(props: VideoView): Screen {
+    mounted += 1;
+    const shown = { kind: 'video' as const, key: mounted, props };
+    view = shown;
+    draw();
+    const video = videoRef.current;
+    if (!video) throw new Error('the video player has no <video>');
+    const change = (changes: Partial<VideoView>) => {
+      shown.props = { ...shown.props, ...changes };
+      // Only while it is still the one on the page.
+      if (view === shown) draw();
+    };
+    return {
+      video,
+      setStatus: (message, tone, action) =>
+        change({ status: message === null ? null : { message, tone, action } }),
+      setStats: (stats) => change({ stats }),
+      setHealth: (health) => change({ health }),
+      setUpNext: (upNext) => change({ upNext }),
+    };
   }
 
   function release(): void {
@@ -144,7 +211,7 @@ export function createPlayer({
   // everything (step 4.2a). Step 3.5 adds the seconds buffered ahead to the
   // stats line and warns while the download is slower than the video.
   function wire(
-    player: VideoPlayer,
+    player: Screen,
     file: { name: string; length: number },
     initial: TorrentSummary,
     stats: (
@@ -342,13 +409,13 @@ export function createPlayer({
     };
   }
 
-  function show(detail: TorrentDetail, index: number): VideoPlayer | null {
+  function show(detail: TorrentDetail, index: number): Screen | null {
     const file = detail.files?.find((each) => each.index === index);
     if (!file || !isVideo(file.media)) {
       note('That file is not a video in this torrent.');
       return null;
     }
-    const player = videoPlayer({
+    const player = mount({
       title: file.episode?.title ?? file.name,
       src: streamUrl(detail.infoHash, index),
       tracks: file.subtitles.map((subtitle) => ({
@@ -356,9 +423,7 @@ export function createPlayer({
         language: subtitle.language,
         label: trackLabel(subtitle.language),
       })),
-      backHref,
     });
-    element.replaceChildren(player.element);
     const after = detail.files?.find((each) => each.index === file.next);
     const next = after
       ? {
@@ -373,8 +438,8 @@ export function createPlayer({
     return player;
   }
 
-  function showMedia(video: MediaVideo, videos: MediaVideo[]): VideoPlayer {
-    const player = videoPlayer({
+  function showMedia(video: MediaVideo, folder: MediaVideo[]): Screen {
+    const player = mount({
       title: video.title,
       src: mediaStreamUrl(video.id),
       tracks: video.subtitles.map((subtitle) => ({
@@ -382,10 +447,8 @@ export function createPlayer({
         language: subtitle.language,
         label: trackLabel(subtitle.language),
       })),
-      backHref,
     });
-    element.replaceChildren(player.element);
-    const after = videos.find((each) => each.id === video.next);
+    const after = folder.find((each) => each.id === video.next);
     // No info hash, so the torrent list never updates it.
     current = {
       infoHash: '',
@@ -401,7 +464,7 @@ export function createPlayer({
   }
 
   // Starts a video the countdown went to.
-  function autoplay(player: VideoPlayer | null, autoplaying: boolean): void {
+  function autoplay(player: Screen | null, autoplaying: boolean): void {
     if (player && autoplaying) player.video.play()?.catch(() => {});
   }
 
@@ -472,7 +535,8 @@ export function createPlayer({
     close() {
       generation += 1;
       release();
-      element.replaceChildren();
+      view = { kind: 'none' };
+      draw();
     },
     update(torrents) {
       if (!current) return;

@@ -1,3 +1,4 @@
+import type { ComponentChild } from 'preact';
 import type { LeftoversInfo } from '../../../server/leftovers.js';
 import type { MediaVideo } from '../../../server/media-folder.js';
 import type { SettingsInfo } from '../../../server/settings-api.js';
@@ -5,7 +6,7 @@ import type { TorrentSummary } from '../../../server/torrents-api.js';
 import { ApiError } from '../api.js';
 import { isDownloadSlow, slowDownloadMessage } from '../buffer-health.js';
 import { playerStats, type StateLabel, stateLabel } from '../format.js';
-import { helpGuide } from '../help-guide.js';
+import { HelpGuide } from '../help-guide.js';
 import { STATUS_MESSAGES } from '../live-updates.js';
 import {
   MEDIA_ERR_DECODE,
@@ -21,19 +22,18 @@ import { settingsPanel } from '../settings-panel.js';
 import { torrentForm } from '../torrent-form.js';
 import { torrentList } from '../torrent-list.js';
 import { tvPlaylist } from '../tv-playlist.js';
-import { button } from '../ui/button.js';
+import { Button } from '../ui/button.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
-import { el } from '../ui/dom.js';
-import { field } from '../ui/field.js';
-import { fileList } from '../ui/file-list.js';
-import { progressBar, updateProgressBar } from '../ui/progress-bar.js';
-import { stateBadge, updateStateBadge } from '../ui/state-badge.js';
-import { statusBanner } from '../ui/status-banner.js';
-import { torrentRow } from '../ui/torrent-row.js';
+import { Field } from '../ui/field.js';
+import { FileList } from '../ui/file-list.js';
+import { ProgressBar } from '../ui/progress-bar.js';
+import { StateBadge } from '../ui/state-badge.js';
+import { StatusBanner } from '../ui/status-banner.js';
+import { TorrentRow, type TorrentRowProps } from '../ui/torrent-row.js';
 import {
   type PlayerStatusAction,
   type PlayerStatusTone,
-  videoPlayer,
+  VideoPlayer,
 } from '../ui/video-player.js';
 
 // One component in one state, rendered from sample data with no server.
@@ -80,10 +80,11 @@ const MEDIA_VIDEOS: MediaVideo[] = [
   },
 ];
 
+// A component's markup, or the element a page module made.
 export interface GalleryEntry {
   component: string;
   state: string;
-  render(): HTMLElement;
+  render(): ComponentChild | HTMLElement;
 }
 
 const MAGNET_HASH = 'c9e15763f722f23e98a29decdfae341b98d53056';
@@ -173,22 +174,22 @@ const stubApi = {
 
 function row(
   torrent: TorrentSummary,
-  setUp: (r: ReturnType<typeof torrentRow>) => void = () => {},
-): HTMLElement {
-  const r = torrentRow(torrent, {
-    onToggle: () => {},
-    onRemove: () => {},
-    onRetry: () => {},
-    onTogglePause: () => {},
-  });
-  setUp(r);
+  props: Partial<TorrentRowProps> = {},
+): ComponentChild {
   // Rows are list items; the list supplies their spacing.
-  return el('ul', { className: 'torrent-list__items' }, r.element);
-}
-
-function expand(r: ReturnType<typeof torrentRow>, content: Node): void {
-  r.setFiles(content);
-  r.element.querySelector<HTMLButtonElement>('.torrent__toggle')?.click();
+  return (
+    <ul class="torrent-list__items">
+      <TorrentRow
+        torrent={torrent}
+        expanded={false}
+        onToggle={() => {}}
+        onRemove={() => {}}
+        onRetry={() => {}}
+        onTogglePause={() => {}}
+        {...props}
+      />
+    </ul>
+  );
 }
 
 // An empty WebVTT file, so the gallery's tracks load without a server.
@@ -196,22 +197,26 @@ const EMPTY_VTT = 'data:text/vtt,WEBVTT';
 
 // The player with no video source: the gallery has no server to stream from.
 function player(
-  status: string | null,
+  message: string | null,
   tone: PlayerStatusTone = 'info',
   tracks = [{ src: EMPTY_VTT, language: 'de', label: 'German' }],
   action?: PlayerStatusAction,
   title = 'Sintel.mp4',
-): HTMLElement {
-  const p = videoPlayer({ title, tracks, backHref: '#' });
-  p.setStatus(status, tone, action);
-  p.setStats(playerStats(sampleSummary()));
-  return p.element;
+): ComponentChild {
+  return (
+    <VideoPlayer
+      title={title}
+      tracks={tracks}
+      backHref="#"
+      status={message === null ? null : { message, tone, action }}
+      stats={playerStats(sampleSummary())}
+    />
+  );
 }
 
 // The player during playback with the buffer health of step 3.5: seconds
 // buffered in the stats line and, for a slow download, the warning.
-function bufferPlayer(ahead: number, downloadSpeed: number): HTMLElement {
-  const p = videoPlayer({ title: 'Sintel.mp4', tracks: [], backHref: '#' });
+function bufferPlayer(ahead: number, downloadSpeed: number): ComponentChild {
   const torrent = sampleSummary({ downloadSpeed });
   // Sintel.mp4: 129 MB over 888 s.
   const state = {
@@ -222,9 +227,15 @@ function bufferPlayer(ahead: number, downloadSpeed: number): HTMLElement {
     downloadSpeed,
     downloaded: false,
   };
-  p.setStats(playerStats(torrent, ahead));
-  p.setHealth(isDownloadSlow(state, false) ? slowDownloadMessage(state) : null);
-  return p.element;
+  return (
+    <VideoPlayer
+      title="Sintel.mp4"
+      tracks={[]}
+      backHref="#"
+      stats={playerStats(torrent, ahead)}
+      health={isDownloadSlow(state, false) ? slowDownloadMessage(state) : null}
+    />
+  );
 }
 
 // The player showing what step 4.2a says about a file it can't play.
@@ -239,8 +250,8 @@ function problemPlayer(problem: PlaybackProblem | null, title: string) {
   );
 }
 
-function filesNote(text: string): HTMLElement {
-  return el('p', { className: 'torrent__files-note', text });
+function FilesNote({ text }: { text: string }) {
+  return <p class="torrent__files-note">{text}</p>;
 }
 
 function list(torrents: TorrentSummary[], stale = false): HTMLElement {
@@ -299,91 +310,95 @@ function settings(
   return panel.element;
 }
 
-function textInput(placeholder = ''): HTMLInputElement {
-  return el('input', { attrs: { type: 'text', placeholder } });
-}
-
 export const entries: GalleryEntry[] = [
   ...(['primary', 'secondary', 'danger'] as const).map((variant) => ({
     component: 'Button',
     state: variant,
-    render: () => button({ label: 'Add magnet', variant }),
+    render: () => <Button variant={variant}>Add magnet</Button>,
   })),
   {
     component: 'Button',
     state: 'disabled',
-    render: () => {
-      const b = button({ label: 'Add magnet', variant: 'primary' });
-      b.disabled = true;
-      return b;
-    },
+    render: () => (
+      <Button variant="primary" disabled>
+        Add magnet
+      </Button>
+    ),
   },
   {
     component: 'Field',
     state: 'text',
-    render: () =>
-      field({ label: 'Magnet link', input: textInput('magnet:?xt=urn:btih:…') })
-        .element,
+    render: () => (
+      <Field
+        label="Magnet link"
+        type="text"
+        name="magnet"
+        placeholder="magnet:?xt=urn:btih:…"
+      />
+    ),
   },
   {
     component: 'Field',
     state: 'file with help',
-    render: () =>
-      field({
-        label: '.torrent file',
-        input: el('input', { attrs: { type: 'file' } }),
-        help: 'Up to 10 MB.',
-      }).element,
+    render: () => (
+      <Field
+        label=".torrent file"
+        type="file"
+        name="torrent"
+        help="Up to 10 MB."
+      />
+    ),
   },
   {
     component: 'Field',
     state: 'error',
-    render: () => {
-      const f = field({ label: 'Magnet link', input: textInput() });
-      f.setError('Paste a magnet link first');
-      return f.element;
-    },
+    render: () => (
+      <Field
+        label="Magnet link"
+        type="text"
+        name="magnet"
+        error="Paste a magnet link first"
+      />
+    ),
   },
   ...Object.entries(BADGE_TORRENTS).map(([tone, torrent]) => ({
     component: 'State badge',
     state: tone,
-    render: () => {
-      const badge = stateBadge();
-      updateStateBadge(badge, stateLabel(torrent));
-      return badge;
-    },
+    render: () => <StateBadge {...stateLabel(torrent)} />,
   })),
   ...[0, 0.42, 1].map((fraction) => ({
     component: 'Progress bar',
     state: `${fraction * 100}%`,
-    render: () => {
-      const bar = progressBar('Download progress');
-      updateProgressBar(bar, fraction);
-      return bar;
-    },
+    render: () => <ProgressBar label="Download progress" fraction={fraction} />,
   })),
   {
     component: 'File list',
     state: 'main file, subtitle, may not play, sample, downloading',
-    render: () => fileList(sampleDetail()),
+    render: () => <FileList detail={sampleDetail()} />,
   },
   {
     component: 'File list',
     state: 'selection downloaded',
-    render: () => fileList(sampleDetail({ state: 'seeding', progress: 1 })),
+    render: () => (
+      <FileList detail={sampleDetail({ state: 'seeding', progress: 1 })} />
+    ),
   },
   {
     component: 'File list',
     state: 'every file downloading (no tags)',
     render: () => {
       const detail = sampleDetail();
-      return fileList({
-        ...detail,
-        files: (detail.files ?? []).map((file) => ({
-          ...file,
-          selected: true,
-        })),
-      });
+      return (
+        <FileList
+          detail={{
+            ...detail,
+            files: (detail.files ?? []).map((file) => ({
+              ...file,
+              selected: true,
+            })),
+          }}
+        />
+      );
     },
   },
   {
@@ -400,29 +415,33 @@ export const entries: GalleryEntry[] = [
         title: `Made Up Show S0${season}E0${number} - ${name}`,
       });
       const [, video] = detail.files ?? [];
-      return fileList({
-        ...detail,
-        mainFile: 0,
-        files: [
-          {
-            ...video,
-            index: 0,
-            name: 'Made.Up.Show.S01E01.Pilot.1080p.WEB.x264.mkv',
-            path: 'Made.Up.Show.S01/Made.Up.Show.S01E01.Pilot.1080p.WEB.x264.mkv',
-            subtitles: [],
-            episode: episode(1, 1, 'Pilot'),
-          },
-          {
-            ...video,
-            index: 1,
-            name: 'Made.Up.Show.S01E02.The.Return.1080p.WEB.x264.mkv',
-            path: 'Made.Up.Show.S01/Made.Up.Show.S01E02.The.Return.1080p.WEB.x264.mkv',
-            selected: false,
-            subtitles: [],
-            episode: episode(1, 2, 'The Return'),
-          },
-        ],
-      });
+      return (
+        <FileList
+          detail={{
+            ...detail,
+            mainFile: 0,
+            files: [
+              {
+                ...video,
+                index: 0,
+                name: 'Made.Up.Show.S01E01.Pilot.1080p.WEB.x264.mkv',
+                path: 'Made.Up.Show.S01/Made.Up.Show.S01E01.Pilot.1080p.WEB.x264.mkv',
+                subtitles: [],
+                episode: episode(1, 1, 'Pilot'),
+              },
+              {
+                ...video,
+                index: 1,
+                name: 'Made.Up.Show.S01E02.The.Return.1080p.WEB.x264.mkv',
+                path: 'Made.Up.Show.S01/Made.Up.Show.S01E02.The.Return.1080p.WEB.x264.mkv',
+                selected: false,
+                subtitles: [],
+                episode: episode(1, 2, 'The Return'),
+              },
+            ],
+          }}
+        />
+      );
     },
   },
   ...(
@@ -450,18 +469,21 @@ export const entries: GalleryEntry[] = [
     component: 'Torrent row',
     state: 'expanded with files',
     render: () =>
-      row(sampleSummary(), (r) => expand(r, fileList(sampleDetail()))),
+      row(sampleSummary(), {
+        expanded: true,
+        files: <FileList detail={sampleDetail()} />,
+      }),
   },
   {
     component: 'Torrent row',
     state: 'magnet without metadata, expanded',
     render: () =>
-      row(pendingMagnet, (r) =>
-        expand(
-          r,
-          filesNote('File list not known yet: it is still coming from peers.'),
+      row(pendingMagnet, {
+        expanded: true,
+        files: (
+          <FilesNote text="File list not known yet: it is still coming from peers." />
         ),
-      ),
+      }),
   },
   {
     component: 'Torrent row',
@@ -482,11 +504,10 @@ export const entries: GalleryEntry[] = [
     component: 'Torrent row',
     state: 'action error',
     render: () =>
-      row(sampleSummary(), (r) =>
-        r.setActionError(
+      row(sampleSummary(), {
+        actionError:
           "Couldn't remove it: The server answered 500 Internal Server Error",
-        ),
-      ),
+      }),
   },
   {
     component: 'Video player',
@@ -530,22 +551,21 @@ export const entries: GalleryEntry[] = [
   {
     component: 'Video player',
     state: 'next episode countdown',
-    render: () => {
-      const p = videoPlayer({
-        title: 'Show S01E01 - Pilot',
-        tracks: [],
-        backHref: '#',
-      });
-      p.setUpNext({
-        title: 'Show S01E02 - Paper',
-        href: '#',
-        seconds: 8,
-        onPlay: () => {},
-        onCancel: () => {},
-      });
-      p.setStats(playerStats(sampleSummary()));
-      return p.element;
-    },
+    render: () => (
+      <VideoPlayer
+        title="Show S01E01 - Pilot"
+        tracks={[]}
+        backHref="#"
+        upNext={{
+          title: 'Show S01E02 - Paper',
+          href: '#',
+          seconds: 8,
+          onPlay: () => {},
+          onCancel: () => {},
+        }}
+        stats={playerStats(sampleSummary())}
+      />
+    ),
   },
   {
     component: 'Video player',
@@ -583,29 +603,28 @@ export const entries: GalleryEntry[] = [
   ...(['reconnecting', 'unavailable'] as const).map((status) => ({
     component: 'Status banner',
     state: status,
-    render: () => {
-      const banner = statusBanner();
-      banner.show(STATUS_MESSAGES[status]);
-      return banner.element;
-    },
+    render: () => <StatusBanner message={STATUS_MESSAGES[status]} />,
   })),
   {
     component: 'Confirm dialog',
     state: 'remove',
-    render: () =>
-      button({
-        label: 'Open the dialog',
-        onClick: () =>
+    render: () => (
+      <Button
+        onClick={() =>
           void confirmDialog(document.body, {
             message: `Remove ${sampleSummary().name}? Its downloaded files will be deleted.`,
             confirmLabel: 'Remove',
-          }),
-      }),
+          })
+        }
+      >
+        Open the dialog
+      </Button>
+    ),
   },
   {
     component: 'Help guide',
     state: 'Help button (opens the guide)',
-    render: () => helpGuide(document.body).button,
+    render: () => <HelpGuide />,
   },
   {
     component: 'Add form',

@@ -116,7 +116,7 @@ The Dashboard shows live progress for each milestone.
    update [README.md](README.md), [TESTING.md](TESTING.md) or
    [ARCHITECTURE.md](ARCHITECTURE.md) in the same PR. If it changes what
    someone does on the page or in VLC, update the Help guide's text in
-   `client/src/help-guide.ts` too (step 2.8).
+   `client/src/help-guide.tsx` too (step 2.8).
 7. Once it's merged, set the step to `Done` and fill in its Completed Date.
    That unblocks dependent steps and updates their planned dates.
 

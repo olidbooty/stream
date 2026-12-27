@@ -1,14 +1,17 @@
+import { useState } from 'preact/hooks';
+
 export interface ElementProps {
   className?: string;
   text?: string;
   attrs?: Record<string, string>;
 }
 
-// A small createElement helper so components read as their markup.
+// The root element of a page module, such as the torrent list's <section>.
+// The module hands it to main.ts once and Preact renders what is inside it,
+// so the page has no wrapper elements the styles don't know about.
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   { className, text, attrs }: ElementProps = {},
-  ...children: (Node | string)[]
 ): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -18,7 +21,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
       element.setAttribute(name, value);
     }
   }
-  element.append(...children);
   return element;
 }
 
@@ -28,4 +30,11 @@ let nextId = 0;
 export function uniqueId(prefix: string): string {
   nextId += 1;
   return `${prefix}-${nextId}`;
+}
+
+// The same, kept for the life of a component. Not Preact's useId(), whose
+// ids repeat across the page's separate render roots.
+export function useUniqueId(prefix: string): string {
+  const [id] = useState(() => uniqueId(prefix));
+  return id;
 }

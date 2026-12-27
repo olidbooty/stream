@@ -1073,6 +1073,20 @@ describe('/api/torrents', () => {
       expect(selectedFiles()).toEqual([true, true, true, true, false]);
     });
 
+    it('downloads the next episode once the one streamed is on disk', async () => {
+      const torrent = client.torrents[0];
+      torrent.simulateMetadata({ name: 'Show', files: SEASON });
+
+      const res = await request(app)
+        .get(`/api/torrents/${HASH}/files/0/stream`)
+        .set('Range', 'bytes=0-9');
+      expect(res.status).toBe(206);
+      expect(selectedFiles()).toEqual([true, true, false, false, false]);
+
+      torrent.simulateFileDownload(0, 1000);
+      expect(selectedFiles()).toEqual([true, true, true, true, false]);
+    });
+
     it('resumes a paused torrent streamed with ?play', async () => {
       const torrent = client.torrents[0];
       torrent.simulateMetadata({ name: 'Show', files: SEASON });

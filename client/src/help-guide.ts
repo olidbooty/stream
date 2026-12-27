@@ -22,7 +22,7 @@ export const HELP_SECTIONS: Section[] = [
     heading: 'Watch in the browser',
     items: [
       'Press Play on a torrent to watch its main video while it downloads. You can seek ahead; that part downloads first.',
-      'Press the torrent’s name to see its files. Each video has its own Play, and only the videos you play are downloaded.',
+      'Press the torrent’s name to see its files. Each video has its own Play, and only the videos you play are downloaded, plus the next episode once the one playing is downloaded.',
       'Subtitles with the same name as the video are in the player’s captions menu.',
       'MKV, AVI and some other files may not play in a browser. If the player says so, watch them in VLC instead.',
       'Back returns to the list. The player’s address opens the same video on another device.',

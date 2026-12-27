@@ -225,6 +225,8 @@ Only the extension is checked (case-insensitive), not the codecs inside.
 is none; `videos` lists the index of every video in the order to show them.
 Only `mainFile` and its subtitles are `selected` at first, or every file of a
 torrent with no video; the rest are fetched only while they are streamed.
+Once a streamed episode is on disk, the next one (the next main-sized video
+in `videos`) is selected too, so it is there before it is played.
 How they are chosen is in
 [ARCHITECTURE.md](ARCHITECTURE.md#choosing-the-media-file).
 

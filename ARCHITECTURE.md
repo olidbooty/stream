@@ -810,6 +810,41 @@ how BitTorrent works, but it means the server distributes whatever it
 downloads. Only use content you have the right to share, and remove torrents
 when they're no longer being watched.
 
+### Running in Docker
+
+Step 5.1, Decision #39. The TV routes (the playlist and DLNA) only work while
+the server runs, so it is packaged to run on an always-on box:
+
+- `Dockerfile` has two stages on the same Debian release. The build stage is
+  the full `node:24-bookworm` image, which already has the C++ toolchain and
+  Python node-gyp needs, so `npm ci` can compile `utp-native` on ARM, where it
+  has no prebuilt binary (Decision #10); `node-datachannel` downloads its
+  prebuilt one for amd64 and arm64. It builds the page into `public/` and
+  prunes the dev dependencies. The runtime stage, `node:24-bookworm-slim`,
+  only gets `node_modules`, `server/`, `public/` and `package.json`.
+- It runs `node --import tsx server/index.ts` directly, not `npm start`, which
+  would rebuild the page on every start. Node is PID 1 (the image's
+  entrypoint `exec`s it), so `docker stop`'s `SIGTERM` reaches the shutdown
+  handler: the client stops announcing and the downloads are kept.
+- It runs as the image's `node` user (uid 1000), never root. `DOWNLOAD_DIR`
+  is `/downloads`, a volume owned by that user, holding the downloads,
+  `.torrents` and `.settings.json`.
+- The health check is `GET /api/client` with Node's `fetch`, as the slim
+  image has no `curl`.
+- `compose.yaml` uses host networking. SSDP (DLNA) and LSD are multicast,
+  which Docker's bridge network doesn't forward, and inside a bridge the
+  server only sees the container's own address, so `lanAddresses()` (and the
+  startup log, `/api/tv` and the DLNA LAN check) would be wrong. With host
+  networking the container also has the box's host name, so the DLNA name
+  (`stream on <host>`) and its UUID stay the same across new images.
+  The mDNS responder for `stream.local` (#40) needs it for the same reason.
+  `compose.bridge.yaml` is the fallback for Docker Desktop, with `DLNA=0` and
+  `MDNS=0`.
+- The image is built where it runs (`docker compose up -d --build`), so it
+  is whatever architecture the box is. Nothing is published for now (owner,
+  27 Dec 26); publishing amd64 and arm64 images to GitHub Container Registry
+  from `main` is a later step (5.1a), so a Pi can pull instead of compiling.
+
 ### Network exposure
 
 The server binds to `0.0.0.0`, so anyone on the LAN can add torrents and
@@ -833,6 +868,12 @@ The mDNS responder (Decision #40) likewise listens on UDP `5353` on all
 interfaces but only answers lookups of its own name from the LAN networks,
 with the LAN address. Anyone on the network can learn the name and address,
 which they could already find with a scan. `MDNS=0` turns it off.
+
+In Docker with `compose.yaml` (host networking) all of this applies to the
+box as is: the container's ports are the box's ports. With
+`compose.bridge.yaml`, Docker publishes the HTTP port on all of the host's
+interfaces; `HOST` inside the container can't narrow that, so bind the
+published port instead (`127.0.0.1:1234:1234`) to keep it to one machine.
 
 `/api/torrents` and `/api/settings` have no authentication (Decision #12),
 so anyone on the LAN can also change or remove the disk limit. A torrent also makes
@@ -907,4 +948,5 @@ design stays next to the code.
 | 36 | Where the disk limit setting is kept, and what happens at the limit | Decided | One JSON file, `DOWNLOAD_DIR/.settings.json`, written atomically like `.torrents` and changed from the page through `/api/settings`; `DISK_LIMIT_GB` is only the default (owner, 30 Oct 26). At the limit, torrents still downloading pause (`diskFull`) and adding or resuming answers `507`; they resume once usage is below it (owner, 30 Oct 26). Step 4.3. See [Disk limit and settings](#disk-limit-and-settings) |
 | 37 | DLNA server for browsing in VLC | Decided | Hand-written UPnP MediaServer on Express and `node:dgram`, on by default, with an on/off switch in Watch on TV saved as the `dlnaOn` setting (owner, 31 Oct 26; `DLNA=0` starts it off). Not available when `HOST` keeps the HTTP port local. One folder per torrent of its videos, same order as the playlist, with `?play` stream URLs and matching subtitles as `text/vtt` resources, which VLC lists as subtitle tracks. SSDP on UDP 1900 only answers and announces on LAN networks. The playlist stays as the fallback. Step 3.12. See [Browsing in VLC (DLNA)](#browsing-in-vlc-dlna) |
 | 38 | Cleaning up files no torrent owns | Decided | Listed under Settings (`GET /api/leftovers`) with a Delete button per entry, never deleted automatically at startup, since `DOWNLOAD_DIR` may hold the user's own files (owner, 30 Oct 26). Nothing is listed while a torrent lacks its file list. Removing a multi-file torrent also removes its empty folders (#35). Step 4.3. See [Leftover files](#leftover-files) |
+| 39 | How the server is packaged for an always-on box | Decided | A two-stage Docker image (`node:24-bookworm` to build, `-slim` to run, as the `node` user, `DOWNLOAD_DIR` a volume at `/downloads`, health check on `/api/client`) and a compose file with host networking, because DLNA and LSD multicast don't cross the bridge network; a bridge variant without DLNA for Docker Desktop. Built on the box with `docker compose up -d --build`; publishing images to GitHub Container Registry is a later step, 5.1a (owner, 27 Dec 26). Step 5.1. See [Running in Docker](#running-in-docker) |
 | 40 | How other devices find the server without its IP address | Decided | mDNS: answer lookups of `stream.local` (or `stream-2.local` if taken) on UDP 5353, hand-written on `node:dgram` with `dns-packet` for the messages, only on LAN networks; on by default, `MDNS=0` turns it off. A QR code of the LAN IP address is printed at startup as the fallback for devices that can't resolve `.local`. Port stays 1234. See [Finding the server by name](#finding-the-server-by-name-mdns) |

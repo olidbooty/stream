@@ -224,6 +224,20 @@ export function removeTorrent(
   });
 }
 
+// WebTorrent starts each torrent once the peer port is bound, waiting with one
+// client.once('listening') per torrent added before then and dropping each
+// when it fires. Restoring ten or more saved torrents at startup trips Node's
+// MaxListenersExceededWarning for these waiters, which is not a leak, so the
+// limit is raised by that many until the client is listening and then put
+// back, keeping the warning for real leaks.
+export function allowListeningWaiters(client: WebTorrent, count: number): void {
+  const limit = client.getMaxListeners();
+  if (client.listening || count <= 0 || limit === 0) return;
+  // One more for the listener that puts the limit back.
+  client.setMaxListeners(limit + count + 1);
+  client.once('listening', () => client.setMaxListeners(limit));
+}
+
 // Stops announcing to trackers and the DHT and closes the peer sockets.
 // client.destroy() destroys each torrent with destroyStoreOnDestroy, which
 // would delete every download on shutdown, so the torrents are destroyed

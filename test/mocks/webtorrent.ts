@@ -444,6 +444,8 @@ export class FakeWebTorrent extends EventEmitter {
     torrent.client = this;
 
     this.torrents.push(torrent);
+    // The real torrent waits for the peer port with a one-off listener.
+    if (!this.listening) this.once('listening', () => {});
     if (callback) torrent.once('ready', () => callback(torrent));
     this.emit('add', torrent);
     torrent.once('ready', () => this.emit('torrent', torrent));

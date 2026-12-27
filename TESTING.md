@@ -198,7 +198,10 @@ from `FakeWebTorrent.instances`, which is typed as the fake. A test that calls
   the `type` option
 - `file.streamTo(element)` records the element in `file.streamedTo`
 - `client.simulateListening(port)` emits `listening` and makes `address()`
-  return the port (it returns `null` before that and after `destroy()`)
+  return the port (it returns `null` before that and after `destroy()`).
+  Like the real client, each torrent added before then leaves a one-off
+  `listening` listener on the client, so a test that adds more than ten
+  torrents should call `simulateListening()` first, or Node warns of a leak
 - `FakeWebTorrent.UTP_SUPPORT` stands for whether `utp-native` loaded; set it
   to `false` to test the TCP-only path, and back to `true` afterwards
 

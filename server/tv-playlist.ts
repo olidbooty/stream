@@ -4,6 +4,11 @@ import type WebTorrent from 'webtorrent';
 import type { Torrent } from 'webtorrent';
 import { parseEpisode } from './episodes.js';
 import { selectMedia } from './media.js';
+import {
+  type MediaFolder,
+  type MediaVideo,
+  mediaStreamPath,
+} from './media-folder.js';
 import { lanAddresses as systemLanAddresses } from './network.js';
 import { mediaInputs } from './torrent-selection.js';
 
@@ -27,6 +32,8 @@ export interface TvRouterOptions {
   // keeps it off the network, and whether the setting has it on.
   dlnaName?: string;
   dlnaOn?: () => boolean;
+  // Step 5.3: the user's own videos, listed after the torrents'.
+  media?: MediaFolder;
 }
 
 // What GET /api/tv answers: the playlist's address on each LAN address, the
@@ -99,6 +106,21 @@ export function playlistEntries(
   });
 }
 
+// Step 5.3: the media folder's videos for a TV, samples left out.
+export function tvMediaVideos(videos: readonly MediaVideo[]): MediaVideo[] {
+  return videos.filter((video) => !video.sample);
+}
+
+export function mediaPlaylistEntries(
+  videos: readonly MediaVideo[],
+  origin: string,
+): PlaylistEntry[] {
+  return tvMediaVideos(videos).map((video) => ({
+    title: video.title,
+    url: `${origin}${mediaStreamPath(video.id)}`,
+  }));
+}
+
 // Host headers this server could answer to: a name or IPv4 address, or an
 // IPv6 address in brackets, with an optional port.
 const HOST = /^([a-z0-9.-]+|\[[0-9a-f:.]+\])(:[0-9]{1,5})?$/i;
@@ -134,10 +156,11 @@ export function tvRouter({
   lanAddresses = systemLanAddresses,
   dlnaName,
   dlnaOn = () => false,
+  media,
 }: TvRouterOptions): Router {
   const router = Router();
 
-  router.get(TV_PLAYLIST_PATH, (req, res) => {
+  router.get(TV_PLAYLIST_PATH, async (req, res) => {
     const [origin] = lanOrigins(req, lanAddresses());
     if (!origin) {
       res.status(400).type('text/plain').send('Unrecognised Host header');
@@ -147,7 +170,15 @@ export function tvRouter({
       .type('audio/x-mpegurl; charset=utf-8')
       // A saved playlist is fetched again each time, so it lists new torrents.
       .set('Cache-Control', 'no-store')
-      .send(m3u(playlistEntries(client.torrents, origin)));
+      .send(
+        m3u([
+          ...playlistEntries(client.torrents, origin),
+          ...mediaPlaylistEntries(
+            media ? (await media.list()).videos : [],
+            origin,
+          ),
+        ]),
+      );
   });
 
   router.get('/api/tv', (req, res) => {

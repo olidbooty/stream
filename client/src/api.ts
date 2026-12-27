@@ -1,4 +1,5 @@
 import type { LeftoversInfo } from '../../server/leftovers.js';
+import type { MediaFolderInfo } from '../../server/media-folder.js';
 import type { Settings } from '../../server/settings.js';
 import type { SettingsInfo } from '../../server/settings-api.js';
 import type {
@@ -40,6 +41,8 @@ export interface Api {
   // Files in DOWNLOAD_DIR no torrent owns, and deleting one (Decision #38).
   getLeftovers(): Promise<LeftoversInfo>;
   deleteLeftover(name: string): Promise<void>;
+  // Step 5.3: the videos in the server's MEDIA_DIR, if it has one.
+  getMediaFolder(): Promise<MediaFolderInfo>;
 }
 
 // URLs the <video> and <track> elements load themselves.
@@ -49,6 +52,15 @@ export function streamUrl(infoHash: string, index: number): string {
 
 export function subtitlesUrl(infoHash: string, index: number): string {
   return `/api/torrents/${infoHash}/files/${index}/subtitles.vtt`;
+}
+
+// A file of the media folder (step 5.3), by its id.
+export function mediaStreamUrl(id: string): string {
+  return `/api/media/files/${id}/stream`;
+}
+
+export function mediaSubtitlesUrl(id: string): string {
+  return `/api/media/files/${id}/subtitles.vtt`;
 }
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -77,6 +89,7 @@ export function createApi(
   tvUrl = '/api/tv',
   settingsUrl = '/api/settings',
   leftoversUrl = '/api/leftovers',
+  mediaUrl = '/api/media',
 ): Api {
   async function request(path: string, init?: RequestInit): Promise<Response> {
     return send(`${base}${path}`, init);
@@ -150,6 +163,9 @@ export function createApi(
       await send(`${leftoversUrl}/${encodeURIComponent(name)}`, {
         method: 'DELETE',
       });
+    },
+    async getMediaFolder() {
+      return (await send(mediaUrl)).json();
     },
   };
 }

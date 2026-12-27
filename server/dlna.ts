@@ -4,10 +4,23 @@ import type WebTorrent from 'webtorrent';
 import type { Torrent } from 'webtorrent';
 import { type CodecProbe, rokuIssues } from './codec-probe.js';
 import { matchSubtitles } from './media.js';
+import {
+  type MediaFolder,
+  type MediaVideo,
+  mediaStreamPath,
+  mediaSubtitlesPath,
+  videoType,
+} from './media-folder.js';
 import { lanAddresses as systemLanAddresses } from './network.js';
 import { isRoku, withRokuIssues } from './roku.js';
 import { mediaInputs } from './torrent-selection.js';
-import { lanOrigins, streamUrl, tvVideos, videoTitle } from './tv-playlist.js';
+import {
+  lanOrigins,
+  streamUrl,
+  tvMediaVideos,
+  tvVideos,
+  videoTitle,
+} from './tv-playlist.js';
 
 // Step 3.12: a UPnP MediaServer, so VLC's Browse > Local network lists each
 // torrent as a folder of its videos (Decision #37). server/ssdp.ts announces
@@ -27,6 +40,11 @@ export const SERVER_HEADER = `Node.js/${process.versions.node} UPnP/1.0 stream/0
 
 // The root folder's ObjectID, fixed by the ContentDirectory spec.
 const ROOT = '0';
+
+// Step 5.3: the folder holding the media folder's videos, after the
+// torrents'. Not 40 hex characters, so it can't be an info hash.
+const MEDIA = 'media';
+export const MEDIA_FOLDER_TITLE = 'Media folder';
 
 // The SOAP request body is a few hundred bytes.
 const MAX_SOAP_BODY = '64kb';
@@ -379,6 +397,36 @@ function videoItem(
   };
 }
 
+function mediaFolder(videos: readonly MediaVideo[]): DidlObject {
+  return {
+    kind: 'container',
+    id: MEDIA,
+    parentId: ROOT,
+    title: MEDIA_FOLDER_TITLE,
+    childCount: videos.length,
+  };
+}
+
+function mediaItem(
+  video: MediaVideo,
+  origin: string,
+  marks: RokuMarks | undefined,
+): DidlObject {
+  return {
+    kind: 'item',
+    id: `${MEDIA}/${video.id}`,
+    parentId: MEDIA,
+    title: withRokuIssues(video.title, marks?.roku ? video.roku : []),
+    url: `${origin}${mediaStreamPath(video.id)}`,
+    mimeType: videoMimeType(videoType(video.name), video.name),
+    size: video.length,
+    subtitles: video.subtitles.map(({ id, language }) => ({
+      url: `${origin}${mediaSubtitlesPath(id)}`,
+      language,
+    })),
+  };
+}
+
 // The folders shown at the top: one per torrent with a video to list, in the
 // order they were added, like the 3.11 playlist.
 function folders(torrents: readonly Torrent[]): Torrent[] {
@@ -402,26 +450,42 @@ export interface BrowseResult {
 
 // ObjectIDs: "0" for the root, the info hash for a torrent's folder and
 // "<infoHash>/<index>" for a video, so an ID stays valid while the torrent is
-// there.
+// there. The media folder (step 5.3) is "media", and its videos
+// "media/<id>".
 export function browse(
   torrents: readonly Torrent[],
   { objectId, metadata, start, count }: BrowseRequest,
   origin: string,
   name: string,
   marks?: RokuMarks,
+  mediaVideos: readonly MediaVideo[] = [],
 ): BrowseResult {
   const [infoHash, index, ...rest] = objectId.split('/');
+  const media = tvMediaVideos(mediaVideos);
   let self: DidlObject;
   let children: () => DidlObject[];
   if (objectId === ROOT) {
+    const top = () => [
+      ...folders(torrents).map(torrentFolder),
+      ...(media.length > 0 ? [mediaFolder(media)] : []),
+    ];
     self = {
       kind: 'container',
       id: ROOT,
       parentId: '-1',
       title: name,
-      childCount: folders(torrents).length,
+      childCount: top().length,
     };
-    children = () => folders(torrents).map(torrentFolder);
+    children = top;
+  } else if (infoHash === MEDIA) {
+    const video =
+      index === undefined ? undefined : media.find((each) => each.id === index);
+    if (media.length === 0 || rest.length > 0 || (index && !video)) {
+      throw new NoSuchObject(objectId);
+    }
+    self = video ? mediaItem(video, origin, marks) : mediaFolder(media);
+    children = () =>
+      video ? [] : media.map((each) => mediaItem(each, origin, marks));
   } else {
     const torrent = torrents.find((t) => t.infoHash === infoHash);
     const videos = torrent ? tvVideos(torrent) : [];
@@ -510,6 +574,8 @@ export interface DlnaRouterOptions {
   lanAddresses?: () => string[];
   // Step 4.2c: reads complete videos' codecs for the Roku marks.
   probe?: CodecProbe;
+  // Step 5.3: the user's own videos, in a folder after the torrents.
+  media?: MediaFolder;
 }
 
 export function dlnaRouter({
@@ -518,6 +584,7 @@ export function dlnaRouter({
   enabled = () => true,
   lanAddresses = systemLanAddresses,
   probe,
+  media,
 }: DlnaRouterOptions): Router {
   const router = Router();
   router.use((_req, _res, next) => next(enabled() ? undefined : 'router'));
@@ -526,10 +593,15 @@ export function dlnaRouter({
   // the folders or their videos do, worked out when asked.
   let updateId = 1;
   let lastContents: string | undefined;
-  function systemUpdateId(): number {
-    const contents = folders(client.torrents)
-      .map((torrent) => `${torrent.infoHash}:${tvVideos(torrent).join(',')}`)
-      .join(';');
+  function systemUpdateId(mediaVideos: readonly MediaVideo[]): number {
+    const contents = [
+      ...folders(client.torrents).map(
+        (torrent) => `${torrent.infoHash}:${tvVideos(torrent).join(',')}`,
+      ),
+      tvMediaVideos(mediaVideos)
+        .map((video) => video.id)
+        .join(','),
+    ].join(';');
     if (lastContents !== undefined && contents !== lastContents) updateId++;
     lastContents = contents;
     return updateId;
@@ -551,13 +623,15 @@ export function dlnaRouter({
     sendXml(res, CONNECTION_MANAGER_SCPD);
   });
 
+  // mediaVideos: the media folder's, read before the action runs.
   type Handler = (
     args: Map<string, string>,
     req: Request,
+    mediaVideos: readonly MediaVideo[],
   ) => Record<string, string | number>;
 
   const contentDirectory: Record<string, Handler> = {
-    Browse(args, req) {
+    Browse(args, req, mediaVideos) {
       const flag = args.get('BrowseFlag');
       if (flag !== 'BrowseMetadata' && flag !== 'BrowseDirectChildren') {
         throw new SoapError(402, 'Invalid BrowseFlag');
@@ -576,12 +650,13 @@ export function dlnaRouter({
           origin,
           device.name,
           { roku: isRoku(req.get('user-agent')), probe },
+          mediaVideos,
         );
         return {
           Result: didl(objects),
           NumberReturned: objects.length,
           TotalMatches: totalMatches,
-          UpdateID: systemUpdateId(),
+          UpdateID: systemUpdateId(mediaVideos),
         };
       } catch (err) {
         if (err instanceof NoSuchObject) {
@@ -592,7 +667,9 @@ export function dlnaRouter({
     },
     GetSearchCapabilities: () => ({ SearchCaps: '' }),
     GetSortCapabilities: () => ({ SortCaps: '' }),
-    GetSystemUpdateID: () => ({ Id: systemUpdateId() }),
+    GetSystemUpdateID: (_args, _req, mediaVideos) => ({
+      Id: systemUpdateId(mediaVideos),
+    }),
   };
 
   const connectionManager: Record<string, Handler> = {
@@ -619,7 +696,8 @@ export function dlnaRouter({
 
   const control = (service: string, handlers: Record<string, Handler>) => [
     express.text({ type: () => true, limit: MAX_SOAP_BODY }),
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
+      const mediaVideos = media ? (await media.list()).videos : [];
       // SOAPACTION: "urn:schemas-upnp-org:service:ContentDirectory:1#Browse"
       const header = (req.get('soapaction') ?? '').replace(/^"|"$/g, '');
       const hash = header.lastIndexOf('#');
@@ -633,7 +711,11 @@ export function dlnaRouter({
         const body = typeof req.body === 'string' ? req.body : '';
         sendXml(
           res,
-          soapResponse(service, action, handler(soapArgs(body), req)),
+          soapResponse(
+            service,
+            action,
+            handler(soapArgs(body), req, mediaVideos),
+          ),
         );
       } catch (err) {
         if (!(err instanceof SoapError)) throw err;

@@ -17,11 +17,15 @@ services:
       TORRENT_PORT: 6881
       DHT_PORT: 6882
       # DISK_LIMIT_GB: 50
+      # Step 5.3: stream a folder of your own videos too (see volumes).
+      # MEDIA_DIR: /media
     volumes:
       # Downloads, the saved torrent list and the settings. To use a folder on
       # the box instead, e.g. ./downloads:/downloads, create it first and give
       # it to uid 1000 (sudo chown 1000:1000 downloads).
       - downloads:/downloads
+      # Your videos, read-only: change the left side to their folder on the box.
+      # - /path/to/your/videos:/media:ro
 
 volumes:
   downloads:

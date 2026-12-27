@@ -889,6 +889,42 @@ the server runs, so it is packaged to run on an always-on box:
   27 Dec 26); publishing amd64 and arm64 images to GitHub Container Registry
   from `main` is a later step (5.1a), so a Pi can pull instead of compiling.
 
+### Your own media folder
+
+Step 5.3, Decision #42. `MEDIA_DIR` names a folder of videos the user
+already has, streamed next to the torrents (`server/media-folder.ts`):
+
+- **Only ever read.** Nothing opens its files for writing or deletes them.
+  The folder may not be inside `DOWNLOAD_DIR` or contain it, or the leftovers
+  list (#38) could offer its files for deleting; the startup check turns it
+  off and says why. The disk limit only counts torrents, so it never touches
+  it either. In Docker it is mounted `:ro` as well.
+- **Rescanned when asked, not watched.** A scan is reused for 30 seconds, so a
+  copied-in file shows up within that, without a file watcher (which misses
+  changes on network shares and costs a watch per folder). A scan lists
+  videos and subtitles, skips hidden files and folders, and stops at 20,000
+  files.
+- **Nothing outside it is served.** Symbolic links are skipped, and a file is
+  only addressed by an id from the scan (the start of a SHA-1 of its path), so
+  no path from a request reaches the file system. The id stays the same while
+  the file stays put, across rescans and restarts, so a player's address keeps
+  working.
+- **Grouped like torrents.** Each top-level folder, and the loose files at the
+  top, goes through `selectMedia()` like a torrent's files: videos in episode
+  then path order, samples spotted and left off the TV lists, subtitles
+  matched by name within the group (#20).
+- **The same routes underneath.** `file-stream.ts` and `subtitles.ts` take any
+  file with a `createReadStream({start, end})`, so `fs` streams answer Range
+  requests exactly like WebTorrent's. The page lists the folder under the
+  torrents and plays a video at `#play/media/<id>`; `/tv.m3u` lists it after
+  the torrents; DLNA shows a **Media folder** container after the torrent
+  folders (ObjectID `media`, videos `media/<id>`). Roku marks (#41) come from
+  ffprobe, as the files are complete.
+- **Set by an environment variable only**, not on the Settings page: the
+  folder is fixed by how the server or its container was started, and a page
+  that could point the server at any folder would be a way to read any file
+  it can.
+
 ### Network exposure
 
 The server binds to `0.0.0.0`, so anyone on the LAN can add torrents and
@@ -995,3 +1031,4 @@ design stays next to the code.
 | 39 | How the server is packaged for an always-on box | Decided | A two-stage Docker image (`node:24-bookworm` to build, `-slim` to run, as the `node` user, `DOWNLOAD_DIR` a volume at `/downloads`, health check on `/api/client`) and a compose file with host networking, because DLNA and LSD multicast don't cross the bridge network; a bridge variant without DLNA for Docker Desktop. Built on the box with `docker compose up -d --build`; publishing images to GitHub Container Registry is a later step, 5.1a (owner, 27 Dec 26). Step 5.1. See [Running in Docker](#running-in-docker) |
 | 40 | How other devices find the server without its IP address | Decided | mDNS: answer lookups of `stream.local` (or `stream-2.local` if taken) on UDP 5353, hand-written on `node:dgram` with `dns-packet` for the messages, only on LAN networks; on by default, `MDNS=0` turns it off. A QR code of the LAN IP address is printed at startup as the fallback for devices that can't resolve `.local`. Port stays 1234. See [Finding the server by name](#finding-the-server-by-name-mdns) |
 | 41 | How to warn about files a Roku can't play | Decided | Mark them, don't convert them (converting live ran at about half real time on the owner's Mac). Guess from the file name, then use ffprobe's answer once the file is complete, if ffprobe is installed. Show it in the page for every video, and in DLNA only to a Roku (User-Agent), since VLC plays these files. See [Marking files for a Roku](#marking-files-for-a-roku) |
+| 42 | Streaming a folder of the user's own videos | Decided | `MEDIA_DIR`, off when unset; read-only, never inside or around `DOWNLOAD_DIR`; rescanned when asked, at most every 30 seconds, rather than watched; symbolic links skipped and files addressed by an id from the scan; set only by the environment, not in Settings. Listed on the page, in `/tv.m3u` and as a DLNA folder. Step 5.3. See [Your own media folder](#your-own-media-folder) |

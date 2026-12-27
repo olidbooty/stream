@@ -1,14 +1,21 @@
+import type { MediaVideo } from '../../server/media-folder.js';
 import type {
   TorrentDetail,
   TorrentSummary,
 } from '../../server/torrents-api.js';
-import { type Api, streamUrl, subtitlesUrl } from './api.js';
+import {
+  type Api,
+  mediaStreamUrl,
+  mediaSubtitlesUrl,
+  streamUrl,
+  subtitlesUrl,
+} from './api.js';
 import {
   bufferedAhead,
   isDownloadSlow,
   slowDownloadMessage,
 } from './buffer-health.js';
-import { playerStats, trackLabel } from './format.js';
+import { mediaPlayerStats, playerStats, trackLabel } from './format.js';
 import {
   mediaErrorProblem,
   type PlaybackProblem,
@@ -27,7 +34,10 @@ export const PEER_WAIT_MS = 5000;
 export const SLOW_WARN_MS = 3000;
 
 export interface PlayerOptions {
-  api: Pick<Api, 'getTorrent' | 'selectFile' | 'resumeTorrent'>;
+  api: Pick<
+    Api,
+    'getTorrent' | 'selectFile' | 'resumeTorrent' | 'getMediaFolder'
+  >;
   // Where "Back to torrents" goes: the list's address.
   backHref?: string;
   // Injected so tests can drive the timer.
@@ -54,6 +64,25 @@ function errorMessage(err: unknown): string {
 
 const isVideo = (media: string) =>
   media === 'video' || media === 'video-may-not-play';
+
+// What the health checks read for a video of the media folder (step 5.3):
+// all of it is on disk, so the download is never judged slow.
+const ON_DISK: TorrentSummary = {
+  infoHash: '',
+  name: null,
+  magnetURI: '',
+  hasMetadata: true,
+  ready: true,
+  length: null,
+  selectedLength: null,
+  progress: 1,
+  mainFile: null,
+  numPeers: 0,
+  downloadSpeed: 0,
+  uploadSpeed: 0,
+  state: 'seeding',
+  errorMessage: null,
+};
 
 export function createPlayer({
   api,
@@ -101,6 +130,10 @@ export function createPlayer({
     player: VideoPlayer,
     file: { name: string; length: number },
     initial: TorrentSummary,
+    stats: (
+      torrent: TorrentSummary,
+      ahead: number | null,
+    ) => string = playerStats,
   ): { refresh(torrent: TorrentSummary): void; cleanup(): void } {
     const { video } = player;
     const fileName = file.name;
@@ -143,7 +176,7 @@ export function createPlayer({
       const ahead = loaded
         ? bufferedAhead(video.buffered, video.currentTime)
         : null;
-      player.setStats(playerStats(torrent, ahead));
+      player.setStats(stats(torrent, ahead));
       const state = {
         ahead: ahead ?? 0,
         currentTime: video.currentTime,
@@ -271,12 +304,48 @@ export function createPlayer({
     current = { infoHash: detail.infoHash, ...wire(player, file, detail) };
   }
 
+  function showMedia(video: MediaVideo): void {
+    const player = videoPlayer({
+      title: video.title,
+      src: mediaStreamUrl(video.id),
+      tracks: video.subtitles.map((subtitle) => ({
+        src: mediaSubtitlesUrl(subtitle.id),
+        language: subtitle.language,
+        label: trackLabel(subtitle.language),
+      })),
+      backHref,
+    });
+    element.replaceChildren(player.element);
+    // No info hash, so the torrent list never updates it.
+    current = {
+      infoHash: '',
+      ...wire(player, video, ON_DISK, (_torrent, ahead) =>
+        mediaPlayerStats(ahead),
+      ),
+    };
+  }
+
+  async function openMedia(mediaId: string, mine: number): Promise<void> {
+    let video: MediaVideo | undefined;
+    try {
+      const { videos } = await api.getMediaFolder();
+      video = videos.find((each) => each.id === mediaId);
+    } catch (err) {
+      if (mine === generation) note(`Couldn't open it: ${errorMessage(err)}`);
+      return;
+    }
+    if (mine !== generation) return;
+    if (!video) note('That video is no longer in your media folder.');
+    else showMedia(video);
+  }
+
   return {
     element,
     async open(route) {
       release();
       const mine = ++generation;
       note('Loading…');
+      if ('mediaId' in route) return openMedia(route.mediaId, mine);
       let detail: TorrentDetail;
       try {
         detail = await api.getTorrent(route.infoHash);

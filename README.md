@@ -48,6 +48,7 @@ over TCP, uTP and WebRTC. It is configured with environment variables:
 | `DLNA`         | `1`           | `0` starts with the DLNA server off (it lists the torrents in VLC's Local network over UDP `1900`). Only used until the switch under Settings is changed, which then wins. Not available when `HOST` is `127.0.0.1` |
 | `MDNS`         | `1`           | `0` stops the server answering to `stream.local` (mDNS on UDP `5353`). Not available when `HOST` is `127.0.0.1` |
 | `DISK_LIMIT_GB` | none         | Starting disk limit for the torrents, in decimal GB (`50`, `1.5`). Only used until a limit is saved under Settings on the page, which then wins |
+| `MEDIA_DIR`    | none          | A folder of your own videos to stream next to the torrents, on the page, in `/tv.m3u` and over DLNA (step 5.3). Only ever read, never changed or deleted. Rescanned at most every 30 seconds, so new files show up within that. Off when unset, when it isn't a readable folder, or when it is inside `DOWNLOAD_DIR` or contains it (the startup log says why). Hidden files and symbolic links are skipped |
 
 The startup log shows the peer port, which kinds of peers the client can use
 and where downloads go. `GET /api/client` also returns the peer port.
@@ -143,6 +144,11 @@ What `compose.yaml` sets up (Decision #39):
   so `docker compose ps` shows `healthy`.
 - **The same variables as above** in its `environment`. Port forwarding on
   the router is as in [Port forwarding](#port-forwarding), to the box.
+- **Your own videos, optionally.** Uncomment `MEDIA_DIR: /media` and the
+  `/media` volume line, and change its left side to the folder on the box,
+  for example `/mnt/films:/media:ro`. `:ro` mounts it read-only, so the
+  container can't change it even by mistake; the image's user (uid 1000)
+  only needs to be able to read it.
 
 `docker compose down` stops it cleanly (the client stops announcing first)
 and keeps the volume; `docker compose down -v` also deletes the downloads.
@@ -170,6 +176,9 @@ size reads like `1.4 GB of 2.1 GB selected` when it has extras, and the files
 being downloaded are marked. **Play** opens the main video in the page, and
 each video in the file list has its own Play. Subtitles that match the
 video's name (`Film.srt`, `Film.en.srt`) are in the player's captions menu.
+If the server has a media folder (`MEDIA_DIR`), its videos are listed under
+**Media folder**, below the torrents, each with **Play**; they are on the TV
+too, in the playlist and as a **Media folder** in VLC's Local network.
 The player has its own address (`#play/...`), so Back returns to the list
 and the link opens the same video on another device. **Remove** asks first,
 because it deletes the downloaded files, and a failed torrent has **Retry**,
@@ -231,8 +240,11 @@ The page uses this API, and scripts can too:
 | `POST /api/torrents/:infoHash/pause` | Stop downloading and uploading, keeping the data: disconnects its peers and accepts no new ones. `204` (also if already paused), `409` for a failed torrent, `404` if it isn't there |
 | `POST /api/torrents/:infoHash/resume` | Start a paused torrent again: reconnects the peers it had and looks for more. Same answers as pause |
 | `DELETE /api/torrents/:infoHash` | Remove a torrent and delete its files, or clear a failed one. `204`, or `404` if it isn't there |
+| `GET /api/media` | The media folder (step 5.3): `{"on": true, "videos": [...]}`, each video with `id`, `name`, `path` (relative to `MEDIA_DIR`), `length`, `media`, `sample`, `episode`, `title`, its `subtitles` as `{id, language}` and `roku`. `{"on": false, "videos": []}` without `MEDIA_DIR` |
+| `GET /api/media/files/:id/stream` | A media folder file's bytes, with `Range` like a torrent's. `404` for an unknown id or a file that has gone |
+| `GET /api/media/files/:id/subtitles.vtt` | A media folder `.srt` or `.vtt` file as WebVTT, like a torrent's. `400` for any other file |
 | `GET /api/client` | Whether the torrent client is listening, its peer port and total speeds |
-| `GET /tv.m3u` | An M3U playlist for VLC: every video of every torrent with a file list, samples left out, each with an absolute `...stream?play` URL. Named after the torrent, or after the file when a torrent has several videos. URLs use the host the playlist was fetched on, or the LAN address when that is `localhost`. `Cache-Control: no-store` |
+| `GET /tv.m3u` | An M3U playlist for VLC: every video of every torrent with a file list, then the media folder's, samples left out, each with an absolute `...stream?play` URL. Named after the torrent, or after the file when a torrent has several videos. URLs use the host the playlist was fetched on, or the LAN address when that is `localhost`. `Cache-Control: no-store` |
 | `GET /api/tv` | `{"playlistUrls": [...], "dlnaName": "...", "dlnaOn": true}`: the playlist's address as another device would use it, one per LAN address (or the page's own host when it isn't `localhost`), empty with no network; the DLNA server's name, or `null` when `HOST` keeps it off the network; and whether the DLNA setting has it on |
 | `GET /dlna/device.xml` | The DLNA (UPnP MediaServer) device description that SSDP points players to. With `/dlna/ContentDirectory.xml`, `/dlna/ConnectionManager.xml` and SOAP control at `POST /dlna/control/...`; see [ARCHITECTURE.md](ARCHITECTURE.md#browsing-in-vlc-dlna) |
 
@@ -353,8 +365,9 @@ server/settings.ts        the user's settings in DOWNLOAD_DIR/.settings.json
 server/settings-api.ts    /api/settings
 server/disk-limit.ts      pauses downloads at the disk limit
 server/leftovers.ts       /api/leftovers: files in DOWNLOAD_DIR no torrent owns
+server/media-folder.ts    /api/media: the read-only MEDIA_DIR folder of your own videos
 server/event-stream.ts    server-sent events broadcaster
-server/file-stream.ts     serves a torrent file over HTTP with Range support
+server/file-stream.ts     serves a torrent or media folder file over HTTP with Range support
 server/magnet.ts          magnet link validation
 server/torrent-sources.ts drops trackers, web seeds and xs= URLs on local addresses
 server/media.ts           classifies a torrent's files and picks the one to play
@@ -369,6 +382,7 @@ client/src/api.ts         typed client for /api/torrents
 client/src/live-updates.ts  the page's one event stream (Decision #21)
 client/src/torrent-form.ts  add a magnet link or .torrent file
 client/src/torrent-list.ts  the live torrent list and its file lists
+client/src/media-list.ts    the media folder's videos, under the torrents
 client/src/tv-playlist.ts   Watch on TV on the settings page: the DLNA server's name and the playlist address for VLC
 client/src/settings-panel.ts  Settings: the disk limit, usage and leftover files
 client/src/help-guide.ts  the Help button and its how-to guide

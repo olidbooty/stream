@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isSettingsRoute,
+  mediaPlayHref,
   parsePlayRoute,
   playHref,
   SETTINGS_HREF,
@@ -14,9 +15,18 @@ describe('parsePlayRoute', () => {
       infoHash: HASH,
       index: 3,
     });
-    expect(parsePlayRoute(`#play/${HASH.toUpperCase()}/0`)?.infoHash).toBe(
-      HASH,
-    );
+    expect(parsePlayRoute(`#play/${HASH.toUpperCase()}/0`)).toMatchObject({
+      infoHash: HASH,
+    });
+  });
+
+  it('reads a media folder video by its id', () => {
+    expect(parsePlayRoute('#play/media/0123456789ABCDEF')).toEqual({
+      mediaId: '0123456789abcdef',
+    });
+    expect(parsePlayRoute(mediaPlayHref('0123456789abcdef'))).toEqual({
+      mediaId: '0123456789abcdef',
+    });
   });
 
   it.each([
@@ -27,6 +37,9 @@ describe('parsePlayRoute', () => {
     `#play/${HASH}/-1`,
     `#play/${HASH}/1/extra`,
     '#play/abc/1',
+    '#play/media/0123',
+    '#play/media/0123456789abcdef/1',
+    '#play/media/../../etc',
   ])('ignores %s', (hash) => {
     expect(parsePlayRoute(hash)).toBeNull();
   });

@@ -270,7 +270,8 @@ describe('DLNA routes', () => {
     // The sample is left out, as in the playlist.
     expect(film).not.toContain(`${FILM}/2`);
     expect(show.indexOf(`${SHOW}/1`)).toBeLessThan(show.indexOf(`${SHOW}/0`));
-    expect(show).toContain('<dc:title>Show.E01</dc:title>');
+    // Step 3.14: named by show, season and episode.
+    expect(show).toContain('<dc:title>Show S01E01</dc:title>');
     expect(show).toContain('video/mp4:DLNA.ORG_OP=01');
   });
 

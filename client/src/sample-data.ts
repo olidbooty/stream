@@ -45,6 +45,7 @@ export function sampleDetail(
         selected: true,
         media: 'subtitle',
         sample: false,
+        episode: null,
         subtitles: [],
       },
       {
@@ -55,6 +56,7 @@ export function sampleDetail(
         selected: true,
         media: 'video',
         sample: false,
+        episode: null,
         subtitles: [{ index: 0, language: 'de' }],
       },
       {
@@ -65,6 +67,7 @@ export function sampleDetail(
         selected: false,
         media: 'video-may-not-play',
         sample: false,
+        episode: null,
         subtitles: [],
       },
       {
@@ -75,6 +78,7 @@ export function sampleDetail(
         selected: false,
         media: 'video',
         sample: true,
+        episode: null,
         subtitles: [],
       },
     ],

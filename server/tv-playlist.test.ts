@@ -97,8 +97,8 @@ describe('TV playlist routes', () => {
     expect(res.body).toBe(
       '#EXTM3U\n' +
         `#EXTINF:-1,Sintel\nhttp://192.168.1.20:1234/api/torrents/${FILM}/files/0/stream?play\n` +
-        `#EXTINF:-1,Show.E01\nhttp://192.168.1.20:1234/api/torrents/${SHOW}/files/1/stream?play\n` +
-        `#EXTINF:-1,Show.E02\nhttp://192.168.1.20:1234/api/torrents/${SHOW}/files/0/stream?play\n`,
+        `#EXTINF:-1,Show S01E01\nhttp://192.168.1.20:1234/api/torrents/${SHOW}/files/1/stream?play\n` +
+        `#EXTINF:-1,Show S01E02\nhttp://192.168.1.20:1234/api/torrents/${SHOW}/files/0/stream?play\n`,
     );
   });
 
@@ -145,6 +145,24 @@ describe('TV playlist routes', () => {
     const res = await getPlaylist('a b');
 
     expect(res.status).toBe(400);
+  });
+
+  // Step 3.14: a lone episode is named as one, not by its release name.
+  it('names a torrent of one episode by its show and episode', async () => {
+    client.add(`magnet:?xt=urn:btih:${SHOW}`).simulateMetadata({
+      name: 'Show.S01E03.1080p.WEB.x264-GRP.mkv',
+      files: [
+        {
+          name: 'Show.S01E03.1080p.WEB.x264-GRP.mkv',
+          path: 'Show.S01E03.1080p.WEB.x264-GRP.mkv',
+          length: MB,
+        },
+      ],
+    });
+
+    const res = await getPlaylist('192.168.1.20:1234');
+
+    expect(res.body).toContain('#EXTINF:-1,Show S01E03\n');
   });
 
   it('lists no entries without torrents', async () => {

@@ -1,6 +1,7 @@
 import { hostname } from 'node:os';
 import { createApp } from './app.js';
 import { type DeviceInfo, deviceName, deviceUuid } from './dlna.js';
+import { caffeinate, KeepAwake, keepAwakeEnabled } from './keep-awake.js';
 import { MdnsResponder, mdnsEnabled } from './mdns.js';
 import { mediaDirFrom, scanFolder } from './media-folder.js';
 import { lanAddresses, lanInterfaces } from './network.js';
@@ -30,6 +31,11 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
   const config = torrentConfig();
   const dlna = dlnaDevice(host, port);
   const mdnsOn = mdnsEnabled(process.env.MDNS);
+  // On a Mac, no idle sleep while someone watches, with KEEP_AWAKE=1
+  // (npm run start:keep-alive).
+  const keepAwake = keepAwakeEnabled(process.env.KEEP_AWAKE)
+    ? new KeepAwake({ block: caffeinate() })
+    : undefined;
   await ensureDownloadDir(config.downloadDir);
   // Decision #13: add the torrents from before the last shutdown again.
   const saved = new SavedTorrents(config.downloadDir);
@@ -105,6 +111,7 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     dlna,
     settings,
     mediaDir,
+    keepAwake,
   });
   let ssdp: SsdpServer | undefined;
   let mdns: MdnsResponder | undefined;
@@ -115,6 +122,11 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     );
     for (const address of lan) {
       console.log(`  on your network: http://${address}:${port}`);
+    }
+    if (keepAwake) {
+      console.log(
+        '  keeps the Mac from sleeping while someone watches (KEEP_AWAKE=1)',
+      );
     }
     // Step 5.2: scan with a phone's camera to open the page.
     if (lan.length > 0) {
@@ -183,6 +195,7 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     console.log(`${signal} received, shutting down`);
     server.close();
     server.closeAllConnections();
+    keepAwake?.stop();
     try {
       // Tells players on the network the server is gone.
       await ssdp?.stop();

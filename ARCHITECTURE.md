@@ -683,6 +683,34 @@ WebTorrent also has `client.createServer()`, which serves files over HTTP on
 its own port. The Express route is used instead: one port, our own 404s, and
 it can be tested with supertest.
 
+**Keeping the Mac awake.** A Mac that goes to sleep mid-film stops the
+stream on the TV. Started with `npm run start:keep-alive` (`KEEP_AWAKE=1`)
+on macOS, `KeepAwake` (`server/keep-awake.ts`) runs the
+built-in `caffeinate -i -w <server pid>` while someone is watching, and stops
+it afterwards:
+
+- **Watching** is a `GET` of either stream route (a torrent's file or a media
+  folder file), which is what the page, `/tv.m3u` and DLNA all play from. A
+  middleware in `createApp()` counts each one until its response closes, and
+  every 30 seconds reads how many bytes it has sent (the socket's
+  `bytesWritten` since the request began). `HEAD`, subtitles and the page
+  don't count.
+- **Grace period.** Sleep stays blocked until nothing has been sent for 10
+  minutes. Players read in bursts and reconnect to seek, and a paused one
+  keeps its connection but stops reading, so a pause longer than that lets
+  the Mac sleep as usual. Torrents that download with nobody watching don't
+  keep it awake.
+- **What it blocks.** `-i` stops idle sleep only: the display still sleeps,
+  and closing the lid or choosing Sleep still sleeps the Mac. `-w` ends
+  `caffeinate` when the server exits, even after a crash or `kill -9`, and
+  shutting down stops it at once. If `caffeinate` can't run, that is logged
+  once and nothing else changes.
+- **Elsewhere.** Off on Linux, Windows and in Docker, where an always-on box
+  isn't expected to sleep. Plain `npm start` leaves a Mac's sleep alone.
+- **Asleep already.** A Mac that is asleep doesn't answer, so a TV can't find
+  or start a stream until someone wakes it. It only stops the Mac falling
+  asleep during one.
+
 ### Buffer health
 
 Step 3.5 checked how playback behaves when peers slow down, against a local

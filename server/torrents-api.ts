@@ -29,6 +29,7 @@ import type { SavedTorrent, SavedTorrents } from './saved-torrents.js';
 import { serveSubtitle } from './subtitles.js';
 import {
   addTorrent,
+  allowListeningWaiters,
   pauseTorrent,
   removeTorrent,
   resumeTorrent,
@@ -342,6 +343,7 @@ export function torrentsRouter({
     return torrent;
   };
 
+  allowListeningWaiters(client, restore.length);
   for (const entry of restore) {
     // Checked again in case the saved sources predate a change to the filter.
     const filtered = filterSources(entry.parsed);

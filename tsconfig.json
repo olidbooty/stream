@@ -17,6 +17,8 @@
     "server",
     "client/src",
     "test",
+    "e2e",
+    "playwright.config.ts",
     "vite.config.ts",
     "vite.gallery.config.ts",
     "vitest.config.ts"

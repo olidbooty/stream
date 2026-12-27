@@ -6,6 +6,7 @@ import { Button, LinkButton } from './button.js';
 import { useUniqueId } from './dom.js';
 import { ProgressBar } from './progress-bar.js';
 import { StateBadge } from './state-badge.js';
+import { TorrentInside } from './torrent-inside.js';
 
 export interface TorrentRowProps {
   torrent: TorrentSummary;
@@ -77,6 +78,7 @@ export function TorrentRow({
       </div>
       <ProgressBar label="Download progress" fraction={torrent.progress} />
       <p class="torrent__stats">{stats(torrent)}</p>
+      <TorrentInside inspection={failed ? null : torrent.inspection} />
       <p class="torrent__error" hidden={!failed}>
         {failed ? (torrent.errorMessage ?? '') : ''}
       </p>

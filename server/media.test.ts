@@ -83,6 +83,7 @@ describe('selectMedia', () => {
       ],
       mainFile: 0,
       videos: [0],
+      mainVideos: 1,
     });
   });
 
@@ -115,7 +116,12 @@ describe('selectMedia', () => {
   });
 
   it('handles a torrent with no files', () => {
-    expect(selectMedia([])).toEqual({ files: [], mainFile: null, videos: [] });
+    expect(selectMedia([])).toEqual({
+      files: [],
+      mainFile: null,
+      videos: [],
+      mainVideos: 0,
+    });
   });
 
   it('prefers a video that should play over a similar-sized one that may not', () => {

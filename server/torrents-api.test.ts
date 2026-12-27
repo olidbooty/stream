@@ -279,6 +279,8 @@ describe('/api/torrents', () => {
           uploadSpeed: 0,
           state: 'downloading',
           errorMessage: null,
+          // No inspector here, so only the file list's warnings (none).
+          inspection: { warnings: [], mainVideos: 1, video: null },
         },
       ]);
     });

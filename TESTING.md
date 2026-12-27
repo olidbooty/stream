@@ -225,7 +225,10 @@ from `FakeWebTorrent.instances`, which is typed as the fake. A test that calls
   `i % 256`; `fakeFileBytes(start, end)` builds the expected body. Like the
   real file, `end: 0` reads to the end of the file. A file made with
   `available: n` serves only its first `n` bytes and then waits, as the real
-  stream waits for pieces, until it is destroyed
+  stream waits for pieces, until it is destroyed. A file made with
+  `content: bytes` serves those bytes instead, for tests that read real media
+  headers; `test/mocks/media-bytes.ts` builds small MKV and MP4 headers
+  (step 4.6)
 - `file.type` is the MIME type from the extension (a few common ones), or
   the `type` option
 - `file.streamTo(element)` records the element in `file.streamedTo`

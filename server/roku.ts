@@ -71,11 +71,17 @@ export function rokuIssuesFromName(path: string): string[] {
 
 // The parts of one stream in `ffprobe -show_streams -print_format json` this
 // needs.
+// Step 4.6 reads the same shape from a file's header (media-header.ts), and
+// adds the size, channels and language the page shows.
 export interface ProbedStream {
   codec_type?: string;
   codec_name?: string;
   profile?: string;
-  disposition?: { default?: number; attached_pic?: number };
+  width?: number;
+  height?: number;
+  channels?: number;
+  tags?: { language?: string; title?: string };
+  disposition?: { default?: number; attached_pic?: number; forced?: number };
 }
 
 const VIDEO_NAMES: Record<string, string> = {

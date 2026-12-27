@@ -32,7 +32,7 @@ export const runFfprobe: RunFfprobe = (path) =>
         '-print_format',
         'json',
         '-show_entries',
-        'stream=codec_type,codec_name,profile:stream_disposition=default,attached_pic',
+        'stream=codec_type,codec_name,profile,width,height,channels:stream_tags=language,title:stream_disposition=default,attached_pic,forced',
         // The path comes from a torrent, so it must never read as an option.
         `file:${path}`,
       ],
@@ -67,6 +67,9 @@ export interface CodecProbeOptions {
 export class CodecProbe {
   // null: probed and failed, so the name decides.
   private readonly results = new Map<string, ProbedStream[] | null>();
+  // Step 4.6: streams read from a file's header (media-header.ts) before the
+  // file is complete. ffprobe's answer, once there is one, wins.
+  private readonly headers = new Map<string, ProbedStream[]>();
   private readonly queue: { key: string; path: string }[] = [];
   private readonly queued = new Set<string>();
   private running = false;
@@ -84,6 +87,12 @@ export class CodecProbe {
   // The streams of `key` if they are known. With a path (the file is complete),
   // an unknown file is probed in the background, so a later lookup has them.
   lookup(key: string, path: string | null): ProbedStream[] | undefined {
+    const result = this.probed(key, path);
+    return result ?? this.headers.get(key);
+  }
+
+  // ffprobe's answer alone, leaving out what a header said.
+  probed(key: string, path: string | null): ProbedStream[] | undefined {
     const result = this.results.get(key);
     if (result !== undefined) return result ?? undefined;
     if (path && !this.missing && !this.queued.has(key)) {
@@ -92,6 +101,11 @@ export class CodecProbe {
       void this.drain();
     }
     return undefined;
+  }
+
+  // What a file's header says, for lookups until ffprobe has read the file.
+  remember(key: string, streams: ProbedStream[]): void {
+    this.headers.set(key, streams);
   }
 
   idle(): Promise<void> {

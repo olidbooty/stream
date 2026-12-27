@@ -1,5 +1,7 @@
+import type { TrackFacts } from '../../server/torrent-inspect.js';
 import type {
   TorrentDetail,
+  TorrentInspection,
   TorrentSummary,
 } from '../../server/torrents-api.js';
 
@@ -27,6 +29,54 @@ export function sampleSummary(
     uploadSpeed: 64_000,
     state: 'downloading',
     errorMessage: null,
+    inspection: sampleInspection(),
+    ...overrides,
+  };
+}
+
+// Step 4.6: what Sintel.mp4's header says.
+export function sampleInspection(
+  overrides: Partial<TorrentInspection> = {},
+): TorrentInspection {
+  return {
+    warnings: [],
+    mainVideos: 1,
+    video: {
+      index: 1,
+      check: 'done',
+      duration: 888,
+      tracks: [
+        sampleTrack({
+          type: 'video',
+          codec: 'h264',
+          profile: 'High',
+          width: 1920,
+          height: 818,
+        }),
+        sampleTrack({
+          type: 'audio',
+          codec: 'aac',
+          channels: 2,
+          language: 'eng',
+        }),
+      ],
+    },
+    ...overrides,
+  };
+}
+
+export function sampleTrack(overrides: Partial<TrackFacts> = {}): TrackFacts {
+  return {
+    type: 'audio',
+    codec: 'aac',
+    profile: null,
+    width: null,
+    height: null,
+    channels: null,
+    language: null,
+    title: null,
+    default: true,
+    forced: false,
     ...overrides,
   };
 }

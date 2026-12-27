@@ -18,6 +18,7 @@ export const HELP_SECTIONS: Section[] = [
     items: [
       'Paste a magnet link and press Add magnet, or choose a .torrent file and press Upload.',
       'It appears in the list straight away. A magnet link shows “Connecting” until a peer sends its file list.',
+      'Within seconds it says what is inside: picture size, running time, and the languages of its sound and subtitles. A warning (⚠) means something is certainly wrong, such as a program pretending to be a video. Never open those.',
     ],
   },
   {

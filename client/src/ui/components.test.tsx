@@ -244,6 +244,43 @@ describe('TorrentRow', () => {
     expect(files.textContent).toBe('Files');
   });
 
+  it('shows what is inside, with warnings marked for screen readers', () => {
+    const row = draw(
+      <TorrentRow
+        {...props}
+        torrent={sampleSummary({
+          inspection: {
+            warnings: [
+              {
+                kind: 'program',
+                level: 'warning',
+                message: 'Contains a program: a.exe.',
+              },
+            ],
+            mainVideos: 1,
+            video: null,
+          },
+        })}
+      />,
+    );
+    const warning = row.querySelector('.torrent__warning');
+    expect(warning?.textContent).toBe('⚠ Warning: Contains a program: a.exe.');
+    expect(row.querySelector('.torrent__fact')).toBeNull();
+
+    draw(<TorrentRow {...props} />);
+    expect(row.querySelector('.torrent__warning')).toBeNull();
+    expect(
+      [...row.querySelectorAll('.torrent__fact')].map((p) => p.textContent),
+    ).toEqual(['1080p · H.264 · 15 min', 'Audio: English (AAC stereo)']);
+  });
+
+  it('shows nothing inside a failed torrent', () => {
+    const row = draw(
+      <TorrentRow {...props} torrent={sampleSummary({ state: 'error' })} />,
+    );
+    expect(row.querySelector('.torrent__inside')).toBeNull();
+  });
+
   it('offers Retry for a failed torrent and shows an action error', () => {
     const row = draw(
       <TorrentRow

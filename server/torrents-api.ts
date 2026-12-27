@@ -17,6 +17,7 @@ import { EpisodePrefetch } from './episode-prefetch.js';
 import { EventStream, SSE_HEADERS } from './event-stream.js';
 import { filePieces } from './file-pieces.js';
 import { streamFile } from './file-stream.js';
+import { type FileWarning, fileWarnings } from './file-warnings.js';
 import { removeEmptyFolders } from './leftovers.js';
 import { isMagnetURI } from './magnet.js';
 import {
@@ -38,6 +39,7 @@ import {
   removeTorrent,
   resumeTorrent,
 } from './torrent-client.js';
+import type { Inspector, VideoFacts } from './torrent-inspect.js';
 import {
   isVideoFile,
   mediaInputs,
@@ -81,6 +83,9 @@ export interface TorrentsRouterOptions {
   // Step 4.2c: reads complete videos' codecs for the Roku marks. Without it
   // the marks come from file names.
   probe?: CodecProbe;
+  // Step 4.6: reads the main video's header as soon as the file list is
+  // known. Without it the summary carries only the file-list warnings.
+  inspector?: Inspector;
 }
 
 // Answered when adding or resuming a torrent at the disk limit.
@@ -116,6 +121,20 @@ export interface TorrentSummary {
   state: TorrentState;
   // Why it failed; null unless state is `error`.
   errorMessage: string | null;
+  // Step 4.6: what is in it; null until the metadata arrives.
+  inspection: TorrentInspection | null;
+}
+
+// Step 4.6: what a torrent holds, shown as soon as it is added.
+export interface TorrentInspection {
+  // From the file list (file-warnings.ts), so known before any download.
+  warnings: FileWarning[];
+  // Main-sized videos, such as the episodes of a season, so the page can say
+  // the facts are about the first.
+  mainVideos: number;
+  // The main video's header (torrent-inspect.ts); null for a torrent with no
+  // video, or when the server reads no headers.
+  video: VideoFacts | null;
 }
 
 // media and sample come from selectMedia() (server/media.ts).
@@ -162,6 +181,9 @@ interface Tracking {
   selection: TorrentSelection;
   disk?: DiskLimit;
   probe?: CodecProbe;
+  inspector?: Inspector;
+  // fileWarnings() per torrent, for the same reason as `media`.
+  warnings: WeakMap<Torrent, FileWarning[]>;
   // selectMedia() per torrent: the file list never changes once known, and
   // the list is summarised every second.
   media: WeakMap<Torrent, MediaSelection<MediaFileInput>>;
@@ -179,11 +201,30 @@ function mediaOf(
   return result;
 }
 
+function inspect(torrent: Torrent, tracking: Tracking): TorrentInspection {
+  let warnings = tracking.warnings.get(torrent);
+  if (!warnings) {
+    warnings = fileWarnings(torrent.files);
+    tracking.warnings.set(torrent, warnings);
+  }
+  const selection = mediaOf(torrent, tracking.media);
+  const { mainFile } = selection;
+  return {
+    warnings,
+    mainVideos: selection.mainVideos,
+    video:
+      mainFile !== null && tracking.inspector
+        ? tracking.inspector.facts(torrent, mainFile)
+        : null,
+  };
+}
+
 function summarize(
   torrent: Torrent,
-  { watch, selection, media, disk }: Tracking,
+  tracking: Tracking,
   parsed?: ParsedTorrent,
 ): TorrentSummary {
+  const { watch, selection, media, disk } = tracking;
   const selected = hasMetadata(torrent) ? selection.get(torrent) : undefined;
   const progress = selected
     ? selectionProgress(torrent.files, selected)
@@ -213,6 +254,7 @@ function summarize(
       noPeersReported: watch.noPeersReported(torrent),
     }),
     errorMessage: null,
+    inspection: hasMetadata(torrent) ? inspect(torrent, tracking) : null,
   };
 }
 
@@ -260,6 +302,7 @@ export function torrentsRouter({
   restore = [],
   disk,
   probe,
+  inspector,
 }: TorrentsRouterOptions): Router {
   const router = Router();
   const watch = new TorrentWatch(client);
@@ -295,8 +338,10 @@ export function torrentsRouter({
     watch,
     selection,
     media: new WeakMap(),
+    warnings: new WeakMap(),
     disk,
     probe,
+    inspector,
   };
   if (disk) {
     disk.downloading = (torrent) => {
@@ -616,6 +661,7 @@ export function torrentsRouter({
         ? found.torrent.files[0]?.path.split(/[/\\]/)[0]
         : undefined;
       await removeTorrent(client, found.torrent.infoHash);
+      inspector?.forget(found.torrent.infoHash);
       if (folder && found.torrent.files.length > 1) {
         await removeEmptyFolders(join(downloadDir, folder));
       }

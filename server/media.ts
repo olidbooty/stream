@@ -91,6 +91,9 @@ export interface MediaSelection<F extends MediaFileInput> {
   // extras, then samples. Within each group, episodes come first in watching
   // order (step 3.14), then the rest in path order.
   videos: number[];
+  // How many videos are main-sized (the first in `videos`), such as the
+  // episodes of a season (step 4.6).
+  mainVideos: number;
 }
 
 function extension(name: string): string {
@@ -160,6 +163,7 @@ export function selectMedia<F extends MediaFileInput>(
     files: classified,
     mainFile: main?.index ?? null,
     videos: ordered.map((file) => file.index),
+    mainVideos: candidates.length,
   };
 }
 

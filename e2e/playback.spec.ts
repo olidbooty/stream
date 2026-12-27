@@ -69,6 +69,14 @@ test('plays a video added by magnet link', async ({ page }) => {
     .locator('.torrent', { hasText: 'clip.webm' })
     .getByRole('link', { name: 'Play' });
   await expect(play).toBeVisible({ timeout: 60_000 });
+  // Step 4.6: the row says what is in the video, read from its header
+  // through the real client.
+  const row = page.locator('.torrent', { hasText: 'clip.webm' });
+  await expect(row.locator('.torrent__fact').first()).toHaveText(
+    '180p · VP9 · 6 s',
+  );
+  await expect(row).toContainText('Audio: Opus mono');
+  await expect(row.locator('.torrent__warning')).toHaveCount(0);
   await play.click();
   await expect(page).toHaveURL(/#play\//);
 

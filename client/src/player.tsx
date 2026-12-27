@@ -133,6 +133,7 @@ const ON_DISK: TorrentSummary = {
   uploadSpeed: 0,
   state: 'seeding',
   errorMessage: null,
+  inspection: null,
 };
 
 export function createPlayer({

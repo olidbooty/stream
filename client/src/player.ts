@@ -258,7 +258,7 @@ export function createPlayer({
       return;
     }
     const player = videoPlayer({
-      title: file.name,
+      title: file.episode?.title ?? file.name,
       src: streamUrl(detail.infoHash, index),
       tracks: file.subtitles.map((subtitle) => ({
         src: subtitlesUrl(detail.infoHash, subtitle.index),

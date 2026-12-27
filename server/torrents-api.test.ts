@@ -425,6 +425,7 @@ describe('/api/torrents', () => {
           selected: true,
           media: 'video',
           sample: false,
+          episode: null,
           subtitles: [{ index: 1, language: 'en' }],
         },
         {
@@ -435,6 +436,7 @@ describe('/api/torrents', () => {
           selected: true,
           media: 'subtitle',
           sample: false,
+          episode: null,
           subtitles: [],
         },
         {
@@ -445,6 +447,7 @@ describe('/api/torrents', () => {
           selected: false,
           media: 'other',
           sample: false,
+          episode: null,
           subtitles: [],
         },
       ]);
@@ -468,6 +471,7 @@ describe('/api/torrents', () => {
           selected: true,
           media: 'video',
           sample: false,
+          episode: null,
           subtitles: [],
         },
       ]);

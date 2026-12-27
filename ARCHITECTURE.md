@@ -112,13 +112,22 @@ each file and picks the one to play. It is a pure function of the file list
   largest video: both parts of a CD1/CD2 film, every episode of a season
   (even next to a double-length finale), or two encodes of the same film.
   Trailers and most extras are smaller.
-- **`mainFile`** is the first main-sized video in path order that should
+- **`mainFile`** is the first main-sized video in list order that should
   play, or else the first one that may not. So a film's `.mp4` encode wins
   over its larger `.mkv`, a season starts at episode 1, and a short `.mp4`
   trailer never beats a full-length `.mkv`.
 - **`videos`** lists every video: main-sized ones, then smaller ones, then
-  samples, each group in path order. Paths compare numerically
-  (`Episode 2` before `Episode 10`) with a fixed locale.
+  samples. Within each group, episodes come first in watching order, then
+  the rest in path order. Paths compare numerically (`Episode 2` before
+  `Episode 10`) with a fixed locale.
+- **Episodes** (step 3.14, `server/episodes.ts`): a video whose path names a
+  season and episode (`S01E02`, `1x02`, `Season 1 Episode 2`, or a
+  `Season 1` / `Show S01` folder with `E02` or `02 - Title` in the file) gets
+  an `episode` with its show, numbers and a title such as
+  `Show S01E02 - Title`, with release details like `1080p` and `x264` cut
+  off. Episodes sort by show, season and episode. The player, `/tv.m3u` and
+  DLNA show that title instead of the file name; a torrent of one episode is
+  named by it rather than by the torrent's release name.
 
 These heuristics haven't been tried on real torrents yet (Decision #19).
 

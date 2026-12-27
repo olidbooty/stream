@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import { type Request, Router } from 'express';
 import type WebTorrent from 'webtorrent';
 import type { Torrent } from 'webtorrent';
+import { parseEpisode } from './episodes.js';
 import { selectMedia } from './media.js';
 import { lanAddresses as systemLanAddresses } from './network.js';
 import { mediaInputs } from './torrent-selection.js';
@@ -54,6 +55,13 @@ export function withoutExtension(name: string): string {
   return dot > 0 ? name.slice(0, dot) : name;
 }
 
+// What a TV calls a video: "Show S01E02 - Title" for an episode (step 3.14),
+// otherwise its file name without the extension.
+export function videoTitle(torrent: Torrent, index: number): string {
+  const file = torrent.files[index];
+  return parseEpisode(file.path)?.title ?? withoutExtension(file.name);
+}
+
 // The videos a TV lists for a torrent, in the order the page lists them,
 // samples left out. Empty until the file list is known. Shared with the DLNA
 // server (3.12), so VLC's folders match the playlist.
@@ -73,8 +81,8 @@ export function streamUrl(
 
 // Every video of every torrent whose file list is known, in the order the
 // torrents were added and then the page lists their videos. A torrent with
-// one video is named after the torrent; with several, each is named after its
-// file, e.g. one per episode.
+// one video is named after the torrent unless it is an episode; with
+// several, each is named by videoTitle().
 export function playlistEntries(
   torrents: readonly Torrent[],
   origin: string,
@@ -83,9 +91,9 @@ export function playlistEntries(
     const listed = tvVideos(torrent);
     return listed.map((index) => ({
       title:
-        listed.length === 1
+        listed.length === 1 && !parseEpisode(torrent.files[index].path)
           ? torrent.name
-          : withoutExtension(torrent.files[index].name),
+          : videoTitle(torrent, index),
       url: streamUrl(origin, torrent, index),
     }));
   });

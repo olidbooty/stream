@@ -6,6 +6,8 @@
 // in .mkv often plays), so "video" means "should play" and
 // "video-may-not-play" means "worth trying". Codec checks come with 4.1.
 
+import { compareEpisodes, type Episode, parseEpisode } from './episodes.js';
+
 // 'video': should play in current browsers. 'video-may-not-play': video in a
 // container browsers don't promise to support. 'subtitle': a text track 3.4
 // could attach to the <video>.
@@ -75,6 +77,9 @@ export interface FileMedia {
   media: MediaKind;
   // A short sample clip of another video in the torrent. Only videos can be samples.
   sample: boolean;
+  // Show, season and episode when a video's path names them (step 3.14),
+  // otherwise null.
+  episode: Episode | null;
 }
 
 export interface MediaSelection<F extends MediaFileInput> {
@@ -83,7 +88,8 @@ export interface MediaSelection<F extends MediaFileInput> {
   // Index of the file to play by default, or null if there's no video.
   mainFile: number | null;
   // Indexes of all videos: main-sized ones, then the smaller ones such as
-  // extras, then samples, each group in path order.
+  // extras, then samples. Within each group, episodes come first in watching
+  // order (step 3.14), then the rest in path order.
   videos: number[];
 }
 
@@ -105,9 +111,16 @@ function isVideo(media: MediaKind): boolean {
   return media === 'video' || media === 'video-may-not-play';
 }
 
+// Episodes before other videos, and in watching order among themselves, so a
+// season plays in order even when its files are named differently.
+function byEpisode(a: Episode | null, b: Episode | null): number {
+  if (a && b) return compareEpisodes(a, b);
+  return a ? -1 : b ? 1 : 0;
+}
+
 // Main file: among the main-sized videos, the first in path order that should
 // play, or else the first that may not. So a film's .mp4 encode wins over its
-// .mkv one, a season starts at episode 1, and a short .mp4 trailer never
+// .mkv one, a season starts at its first episode, and a short .mp4 trailer never
 // beats a full-length .mkv.
 export function selectMedia<F extends MediaFileInput>(
   files: readonly F[],
@@ -116,6 +129,7 @@ export function selectMedia<F extends MediaFileInput>(
     ...file,
     media: mediaKind(file.name),
     sample: false,
+    episode: isVideo(mediaKind(file.name)) ? parseEpisode(file.path) : null,
   }));
   const videos = classified.filter((file) => isVideo(file.media));
   // reduce rather than Math.max(...): a torrent can hold more files than a
@@ -134,6 +148,7 @@ export function selectMedia<F extends MediaFileInput>(
   const ordered = videos.toSorted(
     (a, b) =>
       group(a) - group(b) ||
+      byEpisode(a.episode, b.episode) ||
       pathOrder.compare(a.path, b.path) ||
       a.index - b.index,
   );

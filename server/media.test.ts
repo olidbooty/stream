@@ -78,6 +78,7 @@ describe('selectMedia', () => {
           length: 100 * MB,
           media: 'video',
           sample: false,
+          episode: null,
         },
       ],
       mainFile: 0,
@@ -216,6 +217,29 @@ describe('selectMedia', () => {
 
     expect(result.videos).toEqual([2, 1, 0, 3]);
     expect(result.mainFile).toBe(2);
+  });
+
+  // Step 3.14: path order would put the differently named episode 1 last
+  // and Season 2's 1x01 before Season 1's 01x02.
+  it('orders episodes by season and episode whatever their names', () => {
+    const result = selectMedia(
+      files(
+        ['Show/Show.S01E02.720p.mkv', 360 * MB],
+        ['Show/The Show - 2x01 - Return.mkv', 350 * MB],
+        ['Show/Show.S01E03.720p.mkv', 360 * MB],
+        ['Show/Show.Season.1.Episode.1.Pilot.mkv', 340 * MB],
+        ['Show/Bonus.mkv', 300 * MB],
+      ),
+    );
+
+    expect(result.videos).toEqual([3, 0, 2, 1, 4]);
+    expect(result.mainFile).toBe(3);
+    expect(result.files[3].episode).toMatchObject({
+      season: 1,
+      episode: 1,
+      title: 'Show S01E01 - Pilot',
+    });
+    expect(result.files[4].episode).toBeNull();
   });
 
   it('orders numbers in names by value, not as text', () => {

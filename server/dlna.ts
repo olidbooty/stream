@@ -5,12 +5,7 @@ import type { Torrent } from 'webtorrent';
 import { matchSubtitles } from './media.js';
 import { lanAddresses as systemLanAddresses } from './network.js';
 import { mediaInputs } from './torrent-selection.js';
-import {
-  lanOrigins,
-  streamUrl,
-  tvVideos,
-  withoutExtension,
-} from './tv-playlist.js';
+import { lanOrigins, streamUrl, tvVideos, videoTitle } from './tv-playlist.js';
 
 // Step 3.12: a UPnP MediaServer, so VLC's Browse > Local network lists each
 // torrent as a folder of its videos (Decision #37). server/ssdp.ts announces
@@ -357,7 +352,7 @@ function videoItem(
     kind: 'item',
     id: `${torrent.infoHash}/${index}`,
     parentId: torrent.infoHash,
-    title: withoutExtension(file.name),
+    title: videoTitle(torrent, index),
     url: streamUrl(origin, torrent, index),
     mimeType: videoMimeType(file.type, file.name),
     size: file.length,

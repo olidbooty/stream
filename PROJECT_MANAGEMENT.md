@@ -75,8 +75,8 @@ depends on it moves earlier or later to match.
 | --------- | ----- | ------ |
 | M1 - Setup: project skeleton | 1.1–1.3 | npm workspace, Express and WebTorrent, static file server |
 | M2 - Setup: frontend, network & testing | 1.4–1.10 | Vite, LAN access, Vitest, smoke tests, WebTorrent mock, TypeScript migration |
-| M3 - WebTorrent on the server | 2.1–2.7 | Node WebTorrent client, torrent API, metadata, live swarm state, frontend, peer connectivity, component gallery |
-| M4 - Playback | 3.1–3.12 | Picking the media file, HTTP range streaming, piece prioritisation, `<video>` playback, pause and resume, buffer health, the move to Preact and custom player controls, a VLC playlist and DLNA browsing for the TV |
+| M3 - WebTorrent on the server | 2.1–2.8 | Node WebTorrent client, torrent API, metadata, live swarm state, frontend, peer connectivity, component gallery, in-app how-to guide |
+| M4 - Playback | 3.1–3.15 | Picking the media file, HTTP range streaming, piece prioritisation, `<video>` playback, pause and resume, buffer health, the move to Preact and custom player controls, a VLC playlist and DLNA browsing for the TV, next-episode download, episode names and play-next |
 | M5 - Codecs & storage hardening | 4.1–4.5 | Codec audit, unsupported-format errors, disk limits and cleanup, optional native ffmpeg and Playwright e2e |
 | M6 - Always on: packaging & discovery | 5.1–5.2 | Docker image and compose file for a Pi or NAS, finding the server as `stream.local` and a QR code of its LAN address |
 
@@ -112,7 +112,9 @@ The Dashboard shows live progress for each milestone.
 
    If the step changes how things are set up, run, tested or structured,
    update [README.md](README.md), [TESTING.md](TESTING.md) or
-   [ARCHITECTURE.md](ARCHITECTURE.md) in the same PR.
+   [ARCHITECTURE.md](ARCHITECTURE.md) in the same PR. If it changes what
+   someone does on the page or in VLC, update the Help guide's text in
+   `client/src/help-guide.ts` too (step 2.8).
 7. Once it's merged, set the step to `Done` and fill in its Completed Date.
    That unblocks dependent steps and updates their planned dates.
 

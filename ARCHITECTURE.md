@@ -127,7 +127,10 @@ each file and picks the one to play. It is a pure function of the file list
   `Show S01E02 - Title`, with release details like `1080p` and `x264` cut
   off. Episodes sort by show, season and episode. The player, `/tv.m3u` and
   DLNA show that title instead of the file name; a torrent of one episode is
-  named by it rather than by the torrent's release name.
+  named by it rather than by the torrent's release name. The page's file
+  list shows it above the path. In DLNA, a torrent with episodes of more
+  than one season gets a `Season N` folder per season (ObjectID
+  `<infoHash>/s<N>`), followed by its other videos; one season stays flat.
 
 These heuristics haven't been tried on real torrents yet (Decision #19).
 

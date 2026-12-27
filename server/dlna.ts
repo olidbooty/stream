@@ -3,6 +3,7 @@ import express, { type Request, type Response, Router } from 'express';
 import type WebTorrent from 'webtorrent';
 import type { Torrent } from 'webtorrent';
 import { type CodecProbe, rokuIssues } from './codec-probe.js';
+import { parseEpisode } from './episodes.js';
 import { matchSubtitles } from './media.js';
 import {
   type MediaFolder,
@@ -351,13 +352,54 @@ export function videoMimeType(type: string | undefined, name: string): string {
   return `video/x-${extension.replace(/[^a-z0-9]/g, '')}`;
 }
 
+// Step 3.14: a torrent with episodes of more than one season shows a folder
+// per season, then its other videos such as extras. Season folders are
+// "<infoHash>/s<season>"; videos keep their IDs.
+interface TorrentLayout {
+  // Season number to its videos, in list order; empty for one season or none.
+  seasons: Map<number, number[]>;
+  // The videos outside season folders: all of them when there are none.
+  loose: number[];
+}
+
+function layout(torrent: Torrent, videos: readonly number[]): TorrentLayout {
+  const seasons = new Map<number, number[]>();
+  const loose: number[] = [];
+  for (const video of videos) {
+    const season = parseEpisode(torrent.files[video].path)?.season;
+    if (season === undefined) loose.push(video);
+    else seasons.set(season, [...(seasons.get(season) ?? []), video]);
+  }
+  if (seasons.size > 1) return { seasons, loose };
+  return { seasons: new Map(), loose: [...videos] };
+}
+
+function seasonId(torrent: Torrent, season: number): string {
+  return `${torrent.infoHash}/s${season}`;
+}
+
 function torrentFolder(torrent: Torrent): DidlObject {
+  const { seasons, loose } = layout(torrent, tvVideos(torrent));
   return {
     kind: 'container',
     id: torrent.infoHash,
     parentId: ROOT,
     title: torrent.name,
-    childCount: tvVideos(torrent).length,
+    childCount: seasons.size + loose.length,
+  };
+}
+
+function seasonFolder(
+  torrent: Torrent,
+  season: number,
+  videos: readonly number[],
+): DidlObject {
+  return {
+    kind: 'container',
+    id: seasonId(torrent, season),
+    parentId: torrent.infoHash,
+    title: `Season ${season}`,
+    childCount: videos.length,
   };
 }
 
@@ -374,13 +416,14 @@ function videoItem(
   index: number,
   origin: string,
   marks: RokuMarks | undefined,
+  parentId = torrent.infoHash,
 ): DidlObject {
   const file = torrent.files[index];
   const base = `${origin}/api/torrents/${torrent.infoHash}/files`;
   return {
     kind: 'item',
     id: `${torrent.infoHash}/${index}`,
-    parentId: torrent.infoHash,
+    parentId,
     title: withRokuIssues(
       videoTitle(torrent, index),
       marks?.roku ? rokuIssues(torrent, index, marks.probe) : [],
@@ -450,7 +493,7 @@ export interface BrowseResult {
 
 // ObjectIDs: "0" for the root, the info hash for a torrent's folder and
 // "<infoHash>/<index>" for a video, so an ID stays valid while the torrent is
-// there. The media folder (step 5.3) is "media", and its videos
+// there; a season folder (3.14) is "<infoHash>/s<season>". The media folder (step 5.3) is "media", and its videos
 // "media/<id>".
 export function browse(
   torrents: readonly Torrent[],
@@ -492,16 +535,36 @@ export function browse(
     if (!torrent || videos.length === 0 || rest.length > 0) {
       throw new NoSuchObject(objectId);
     }
+    const { seasons, loose } = layout(torrent, videos);
+    const seasonOf = (video: number) =>
+      [...seasons].find(([, each]) => each.includes(video))?.[0];
+    const item = (video: number) => {
+      const season = seasonOf(video);
+      const parent =
+        season === undefined ? torrent.infoHash : seasonId(torrent, season);
+      return videoItem(torrent, video, origin, marks, parent);
+    };
+    const inSeason = /^s(\d+)$/.exec(index ?? '');
     if (index === undefined) {
       self = torrentFolder(torrent);
-      children = () =>
-        videos.map((video) => videoItem(torrent, video, origin, marks));
+      children = () => [
+        ...[...seasons].map(([season, each]) =>
+          seasonFolder(torrent, season, each),
+        ),
+        ...loose.map(item),
+      ];
+    } else if (inSeason) {
+      const season = Number(inSeason[1]);
+      const each = seasons.get(season);
+      if (!each) throw new NoSuchObject(objectId);
+      self = seasonFolder(torrent, season, each);
+      children = () => each.map(item);
     } else {
       const video = Number(index);
       if (!/^\d+$/.test(index) || !videos.includes(video)) {
         throw new NoSuchObject(objectId);
       }
-      self = videoItem(torrent, video, origin, marks);
+      self = item(video);
       children = () => [];
     }
   }

@@ -27,9 +27,9 @@ COPY --from=build /app/public ./public
 RUN mkdir /downloads && chown node:node /downloads
 VOLUME /downloads
 USER node
-# HTTP, peers (TCP and uTP), DHT, and SSDP for DLNA. With host networking
+# HTTP, peers (TCP and uTP), DHT, SSDP for DLNA and mDNS for stream.local. With host networking
 # (compose.yaml) these are only documentation.
-EXPOSE 1234 6881/tcp 6881/udp 6882/udp 1900/udp
+EXPOSE 1234 6881/tcp 6881/udp 6882/udp 1900/udp 5353/udp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT || 1234}/api/client`).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 # Node itself is PID 1 and handles SIGTERM from docker stop, so the client

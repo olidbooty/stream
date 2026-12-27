@@ -22,6 +22,17 @@ The server binds to `0.0.0.0`, so other devices on your network can open the
 LAN URLs it prints at startup. Set `HOST=127.0.0.1` to keep it local, or
 `PORT` to change the port.
 
+It also answers to a name: open `http://stream.local:1234` on a Mac, iPhone,
+iPad or most Android phones (Android 12 and later) on the same network,
+instead of typing the IP address. If another device already uses that name,
+it takes `stream-2.local` and says so at startup. Below the LAN URLs, the
+terminal prints a QR code of the first one, which a phone's camera opens.
+`.local` names don't work in every app (VLC on a Fire Stick, for one); the IP
+address and the QR code always do. On Android, if the browser says it can't connect to either, allow it
+**Nearby devices** (Settings > Apps > the browser > Permissions); without
+it, the browser can't reach devices on the local network. On a Mac, the app the server runs in needs
+**Local Network** access for the name to work, as for DLNA below.
+
 `npm start` also starts the WebTorrent client, which finds peers through
 the DHT, trackers and local service discovery (LSD), and connects to them
 over TCP, uTP and WebRTC. It is configured with environment variables:
@@ -35,6 +46,7 @@ over TCP, uTP and WebRTC. It is configured with environment variables:
 | `DHT_PORT`     | `6882`        | UDP port for the DHT. `0` picks a random port |
 | `PORT_MAPPING` | `0`           | `1` lets the client ask your router to forward the peer port (UPnP and NAT-PMP) |
 | `DLNA`         | `1`           | `0` starts with the DLNA server off (it lists the torrents in VLC's Local network over UDP `1900`). Only used until the switch under Settings is changed, which then wins. Not available when `HOST` is `127.0.0.1` |
+| `MDNS`         | `1`           | `0` stops the server answering to `stream.local` (mDNS on UDP `5353`). Not available when `HOST` is `127.0.0.1` |
 | `DISK_LIMIT_GB` | none         | Starting disk limit for the torrents, in decimal GB (`50`, `1.5`). Only used until a limit is saved under Settings on the page, which then wins |
 
 The startup log shows the peer port, which kinds of peers the client can use
@@ -117,7 +129,8 @@ DLNA name. To update, `git pull` and run `docker compose up -d --build` again.
 What `compose.yaml` sets up (Decision #39):
 
 - **Host networking.** The container uses the box's own network, so the DLNA
-  server (UDP `1900` multicast) and local peer discovery reach the LAN, and
+  server (UDP `1900` multicast), `stream.local` (mDNS, UDP `5353`) and local
+  peer discovery reach the LAN, and
   the startup log prints the box's real addresses. This only works on Linux.
 - **A volume for downloads.** `DOWNLOAD_DIR` is `/downloads`, kept in the
   `downloads` volume with the saved torrent list and the settings, so a new
@@ -137,8 +150,9 @@ and keeps the volume; `docker compose down -v` also deletes the downloads.
 On macOS or Windows, Docker Desktop has no host networking by default, so use
 `compose.bridge.yaml` (`docker compose -f compose.bridge.yaml up -d --build`). It
 publishes the HTTP and peer ports instead. Multicast doesn't reach the
-container there, so VLC won't find the DLNA server and local peers aren't
-discovered: use the `/tv.m3u` playlist on the TV, and open the page on the
+container there, so VLC won't find the DLNA server, `stream.local` doesn't
+resolve and local peers aren't discovered (the file sets `DLNA=0` and
+`MDNS=0`): use the `/tv.m3u` playlist on the TV, and open the page on the
 computer's LAN address rather than `localhost`, since the playlist address
 follows the page's. The startup log shows the container's address, not the
 computer's.
@@ -345,6 +359,8 @@ server/media.ts           classifies a torrent's files and picks the one to play
 server/tv-playlist.ts     /tv.m3u playlist for VLC on a TV, and /api/tv
 server/dlna.ts            DLNA media server: device description, ContentDirectory Browse
 server/ssdp.ts            SSDP: announces the DLNA server and answers searches on UDP 1900
+server/mdns.ts            mDNS: answers lookups of stream.local on UDP 5353
+server/qr-code.ts         the startup QR code of the LAN address
 server/network.ts         the machine's LAN addresses and interfaces
 client/src/main.ts        page entry point: wires the modules below together
 client/src/api.ts         typed client for /api/torrents

@@ -6,7 +6,8 @@ services:
     build: .
     image: stream
     # Host networking, because the TV finds the server by multicast (SSDP on
-    # UDP 1900 for DLNA, and LSD for local peers), which doesn't cross Docker's
+    # UDP 1900 for DLNA, mDNS on UDP 5353 for stream.local, and LSD for local
+    # peers), which doesn't cross Docker's
     # bridge network. It also makes the startup log print the box's real LAN
     # addresses. Linux only; see compose.bridge.yaml for other hosts.
     network_mode: host

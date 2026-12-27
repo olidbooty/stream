@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Express } from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type WebTorrent from 'webtorrent';
 import { FakeWebTorrent } from '../test/mocks/webtorrent.js';
 import { createApp } from './app.js';
+import { KeepAwake } from './keep-awake.js';
 
 describe('createApp', () => {
   let staticDir: string;
@@ -50,6 +51,26 @@ describe('createApp', () => {
     const res = await request(app).get('/');
 
     expect(res.headers['x-powered-by']).toBeUndefined();
+  });
+
+  it('counts stream requests as watching when given a KeepAwake', async () => {
+    const block = vi.fn(() => ({ release: () => {} }));
+    const keepAwake = new KeepAwake({ block, log: () => {} });
+    const watched = createApp({
+      staticDir,
+      downloadDir: join(staticDir, 'downloads'),
+      client: client as unknown as WebTorrent,
+      keepAwake,
+    });
+
+    await request(watched).get('/');
+    expect(block).not.toHaveBeenCalled();
+    await request(watched).get(
+      `/api/torrents/${'a'.repeat(40)}/files/0/stream`,
+    );
+
+    expect(block).toHaveBeenCalledTimes(1);
+    keepAwake.stop();
   });
 
   describe('GET /api/client', () => {

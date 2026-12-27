@@ -47,6 +47,7 @@ over TCP, uTP and WebRTC. It is configured with environment variables:
 | `PORT_MAPPING` | `0`           | `1` lets the client ask your router to forward the peer port (UPnP and NAT-PMP) |
 | `DLNA`         | `1`           | `0` starts with the DLNA server off (it lists the torrents in VLC's Local network over UDP `1900`). Only used until the switch under Settings is changed, which then wins. Not available when `HOST` is `127.0.0.1` |
 | `MDNS`         | `1`           | `0` stops the server answering to `stream.local` (mDNS on UDP `5353`). Not available when `HOST` is `127.0.0.1` |
+| `KEEP_AWAKE`   | `1`           | On a Mac, keeps the computer from going to sleep while someone is watching, and for 10 minutes after the last bytes were sent (the display can still sleep). `0` turns it off. Does nothing on Linux, Windows or in Docker |
 | `DISK_LIMIT_GB` | none         | Starting disk limit for the torrents, in decimal GB (`50`, `1.5`). Only used until a limit is saved under Settings on the page, which then wins |
 | `MEDIA_DIR`    | none          | A folder of your own videos to stream next to the torrents, on the page, in `/tv.m3u` and over DLNA (step 5.3). Only ever read, never changed or deleted. Rescanned at most every 30 seconds, so new files show up within that. Off when unset, when it isn't a readable folder, or when it is inside `DOWNLOAD_DIR` or contains it (the startup log says why). Hidden files and symbolic links are skipped |
 
@@ -219,6 +220,12 @@ included: VLC can't load them from a playlist. The address uses the
 computer's LAN address even when the page is open on `localhost`; if it
 lists several, try the next one when the TV can't connect.
 
+On a Mac the server keeps the computer from going to sleep while a video is
+playing, in the page, in VLC or over DLNA, and lets it sleep again 10 minutes
+after playback stops or is paused. The screen can still turn off. It can't
+help once the Mac is asleep (a TV can't find or start a video until it is
+woken), and a MacBook still sleeps when its lid is closed, so leave it open.
+
 If the page loses its live connection, a red message above the list says so
 and the list is dimmed until updates resume. The page reconnects by itself.
 
@@ -369,6 +376,7 @@ server/media-folder.ts    /api/media: the read-only MEDIA_DIR folder of your own
 server/event-stream.ts    server-sent events broadcaster
 server/file-stream.ts     serves a torrent or media folder file over HTTP with Range support
 server/file-pieces.ts     which parts of a torrent's file are on disk, for the seek bar
+server/keep-awake.ts      keeps a Mac from sleeping while someone is watching (caffeinate)
 server/magnet.ts          magnet link validation
 server/torrent-sources.ts drops trackers, web seeds and xs= URLs on local addresses
 server/media.ts           classifies a torrent's files and picks the one to play

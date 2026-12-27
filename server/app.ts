@@ -4,6 +4,7 @@ import type WebTorrent from 'webtorrent';
 import { CodecProbe } from './codec-probe.js';
 import { DiskLimit } from './disk-limit.js';
 import { type DeviceInfo, dlnaRouter } from './dlna.js';
+import { type KeepAwake, keepAwakeMiddleware } from './keep-awake.js';
 import { leftoversRouter } from './leftovers.js';
 import { MediaFolder, mediaRouter } from './media-folder.js';
 import type { SavedTorrent, SavedTorrents } from './saved-torrents.js';
@@ -38,6 +39,8 @@ export interface AppOptions {
   probe?: CodecProbe;
   // Step 5.3: a folder of the user's own videos (MEDIA_DIR), only ever read.
   mediaDir?: string;
+  // Keeps the computer awake while a stream is being watched (macOS only).
+  keepAwake?: KeepAwake;
 }
 
 // Build the Express app without binding a port, so tests can drive it with supertest.
@@ -52,11 +55,13 @@ export function createApp({
   settings = new SettingsStore(downloadDir),
   probe = new CodecProbe(),
   mediaDir,
+  keepAwake,
 }: AppOptions): Express {
   const app = express();
 
   app.disable('x-powered-by');
   app.use(express.static(staticDir));
+  if (keepAwake) app.use(keepAwakeMiddleware(keepAwake));
 
   // Whether the torrent client is up and which peer port to forward (see 2.6).
   app.get('/api/client', (_req, res) => {

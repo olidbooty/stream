@@ -87,6 +87,13 @@ function episodeFrom(
   };
 }
 
+// A show's name, with a year at its end in brackets: "Doctor Who 2005"
+// becomes "Doctor Who (2005)", which still tells remakes apart.
+function showName(text: string): string | null {
+  const show = clean(text);
+  return show?.replace(/ ((?:19|20)\d\d)$/, ' ($1)') ?? null;
+}
+
 // The show's name from the folders above the file, nearest first, skipping
 // season folders: "The Office S02 1080p/E03.mkv" gives "The Office".
 function showFromFolders(folders: readonly string[]): string | null {
@@ -94,7 +101,7 @@ function showFromFolders(folders: readonly string[]): string | null {
     if (SEASON_FOLDER.test(folder.trim())) continue;
     const text = folder.replace(/[._]+/g, ' ');
     const season = SEASON_ONLY.exec(text);
-    const show = clean(season ? text.slice(0, season.index) : text);
+    const show = showName(season ? text.slice(0, season.index) : text);
     if (show) return show;
   }
   return null;
@@ -112,7 +119,8 @@ export function parseEpisode(path: string): Episode | null {
     const season = Number(match[1]);
     const episode = Number(match[2]);
     const last = match[3] ? Number(match[3]) : episode;
-    const show = clean(file.slice(0, match.index)) ?? showFromFolders(folders);
+    const show =
+      showName(file.slice(0, match.index)) ?? showFromFolders(folders);
     const name = clean(file.slice(match.index + match[0].length));
     return episodeFrom(show, season, episode, last, name);
   }
@@ -128,7 +136,7 @@ export function parseEpisode(path: string): Episode | null {
   if (!inFile) return null;
   const episode = Number(inFile[1] ?? inFile[2]);
   return episodeFrom(
-    clean(file.slice(0, inFile.index)) ?? showFromFolders(folders),
+    showName(file.slice(0, inFile.index)) ?? showFromFolders(folders),
     Number(season[1]),
     episode,
     episode,

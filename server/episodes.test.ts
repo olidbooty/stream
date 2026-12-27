@@ -15,6 +15,7 @@ describe('parseEpisode', () => {
     ['Show.S01E01E02.mkv', 'Show S01E01-E02'],
     ['Show.S01E01-E02.Pilot.mkv', 'Show S01E01-E02 - Pilot'],
     ['Show.S10E100.HDTV.mkv', 'Show S10E100'],
+    ['Made.Up.Show.2005.S01E01.Rose.mkv', 'Made Up Show (2005) S01E01 - Rose'],
   ])('reads %s', (path, title) => {
     expect(parseEpisode(path)?.title).toBe(title);
   });

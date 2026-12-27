@@ -12,6 +12,7 @@ import parseTorrent, {
 import type WebTorrent from 'webtorrent';
 import type { Torrent } from 'webtorrent';
 import type { DiskLimit } from './disk-limit.js';
+import { EpisodePrefetch } from './episode-prefetch.js';
 import { EventStream, SSE_HEADERS } from './event-stream.js';
 import { streamFile } from './file-stream.js';
 import { removeEmptyFolders } from './leftovers.js';
@@ -268,6 +269,10 @@ export function torrentsRouter({
   };
 
   const selection = new TorrentSelection(save);
+  const prefetch = new EpisodePrefetch(selection, (bytes) => {
+    const usage = disk?.usage();
+    return !usage || usage.limit === null || usage.used + bytes <= usage.limit;
+  });
   const tracking: Tracking = {
     watch,
     selection,
@@ -500,11 +505,12 @@ export function torrentsRouter({
     const found = fileFromParams(req, res);
     if (!found) return;
     const { torrent, index } = found;
-    if (
-      req.query.play !== undefined &&
-      req.method === 'GET' &&
-      isVideoFile(torrent.files[index].name)
-    ) {
+    const playing =
+      req.method === 'GET' && isVideoFile(torrent.files[index].name);
+    // Step 3.13: whoever streams it (the page, the playlist, DLNA), the next
+    // episode downloads once this one is on disk.
+    if (playing) prefetch.playing(torrent, index);
+    if (playing && req.query.play !== undefined) {
       selection.selectVideo(torrent, index);
       // At the disk limit it stays paused; what is on disk still plays.
       if (torrent.paused && !blockedByDisk(torrent)) {

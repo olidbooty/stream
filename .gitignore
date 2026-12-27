@@ -6,3 +6,5 @@ coverage/
 public/
 dist-gallery/
 downloads/
+test-results/
+playwright-report/

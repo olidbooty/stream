@@ -210,3 +210,31 @@ export function matchSubtitles<F extends MediaFileInput>(
     .sort((a, b) => pathOrder.compare(a.path, b.path) || a.index - b.index)
     .map(({ index, language }) => ({ index, language }));
 }
+
+// Step 3.13: the video to download while `index` plays, so the next episode
+// is on disk by the time it starts. It is the next main-sized video in the
+// order `videos` lists them, which puts the main-sized ones first. null when
+// `index` isn't a main-sized video (an extra or a sample) or is the last one.
+export function nextEpisode<F extends MediaFileInput>(
+  files: readonly F[],
+  index: number,
+): number | null {
+  const { files: classified, videos } = selectMedia(files);
+  const byIndex = new Map(classified.map((file) => [file.index, file]));
+  const largest = videos.reduce(
+    (max, video) => Math.max(max, byIndex.get(video)?.length ?? 0),
+    0,
+  );
+  const isMain = (video: number | undefined): boolean => {
+    const file = video === undefined ? undefined : byIndex.get(video);
+    return (
+      file !== undefined &&
+      !file.sample &&
+      file.length >= largest * MAIN_MIN_FRACTION
+    );
+  };
+  const position = videos.indexOf(index);
+  if (position === -1 || !isMain(index)) return null;
+  const next = videos[position + 1];
+  return isMain(next) ? next : null;
+}

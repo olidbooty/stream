@@ -3,6 +3,7 @@ import {
   type MediaFileInput,
   matchSubtitles,
   mediaKind,
+  nextEpisode,
   selectMedia,
 } from './media.js';
 
@@ -315,5 +316,40 @@ describe('matchSubtitles', () => {
 
   it('returns nothing for an unknown index', () => {
     expect(matchSubtitles(files(['Sintel.srt', 1000]), 5)).toEqual([]);
+  });
+});
+
+describe('nextEpisode', () => {
+  const season = files(
+    ['Show/Episode 10.mkv', 400 * MB],
+    ['Show/Episode 2.mkv', 400 * MB],
+    ['Show/Episode 1.mkv', 400 * MB],
+    ['Show/Extras/Interview.mkv', 50 * MB],
+    ['Show/Sample/Episode 1 sample.mkv', 20 * MB],
+    ['Show/Episode 1.srt', 1],
+  );
+
+  it('picks the next main-sized video in path order', () => {
+    expect(nextEpisode(season, 2)).toBe(1);
+    expect(nextEpisode(season, 1)).toBe(0);
+  });
+
+  it('has none after the last episode', () => {
+    expect(nextEpisode(season, 0)).toBeNull();
+  });
+
+  it('has none for an extra, a sample or a file that is not a video', () => {
+    expect(nextEpisode(season, 3)).toBeNull();
+    expect(nextEpisode(season, 4)).toBeNull();
+    expect(nextEpisode(season, 5)).toBeNull();
+    expect(nextEpisode(season, 99)).toBeNull();
+  });
+
+  it('has none for a film with only a trailer beside it', () => {
+    const film = files(
+      ['Film/Film.mp4', 2000 * MB],
+      ['Film/Trailer.mp4', 50 * MB],
+    );
+    expect(nextEpisode(film, 0)).toBeNull();
   });
 });

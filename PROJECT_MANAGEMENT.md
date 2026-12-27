@@ -98,6 +98,8 @@ The Dashboard shows live progress for each milestone.
    npm test
    npm run build
    ```
+   If the change touches adding torrents, streaming or the player, run
+   `npm run test:e2e` too (step 4.5).
    Add or update tests as described in [TESTING.md](TESTING.md). Pull requests
    have no CI, so these local runs are the only check before merging. After
    a merge, the gallery workflow runs lint, typecheck and the tests on `main`

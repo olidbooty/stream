@@ -96,7 +96,9 @@ Settings > Pages > Source: GitHub Actions.
 
 ## Using the app
 
-Open the server's URL in a browser on any device on your network. Paste a
+Open the server's URL in a browser on any device on your network. **Help**
+in the header (or the `?` key) opens a short guide to the page; it opens by
+itself the first time a browser visits. Paste a
 magnet link or pick a `.torrent` file to add a torrent. The list below
 updates live with each torrent's state, progress, size, peers and speeds;
 expand a torrent to see its files, with the one the player will pick marked
@@ -293,6 +295,7 @@ client/src/torrent-form.ts  add a magnet link or .torrent file
 client/src/torrent-list.ts  the live torrent list and its file lists
 client/src/tv-playlist.ts   Watch on TV on the settings page: the DLNA server's name and the playlist address for VLC
 client/src/settings-panel.ts  Settings: the disk limit, usage and leftover files
+client/src/help-guide.ts  the Help button and its how-to guide
 client/src/ui/            design system components (Decision #27)
 client/src/styles/        design tokens and component styles
 public/                   build output served by Express (gitignored)

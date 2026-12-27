@@ -4,6 +4,7 @@ import type { TorrentSummary } from '../../../server/torrents-api.js';
 import { ApiError } from '../api.js';
 import { isDownloadSlow, slowDownloadMessage } from '../buffer-health.js';
 import { playerStats, type StateLabel, stateLabel } from '../format.js';
+import { helpGuide } from '../help-guide.js';
 import { STATUS_MESSAGES } from '../live-updates.js';
 import {
   MEDIA_ERR_DECODE,
@@ -480,6 +481,11 @@ export const entries: GalleryEntry[] = [
             confirmLabel: 'Remove',
           }),
       }),
+  },
+  {
+    component: 'Help guide',
+    state: 'Help button (opens the guide)',
+    render: () => helpGuide(document.body).button,
   },
   {
     component: 'Add form',

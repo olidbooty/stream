@@ -312,8 +312,7 @@ hand:
    shows the announcements.
 
 10. For the Docker image (step 5.1), on Linux with Docker running:
-    `docker build -t ghcr.io/olidbooty/stream:latest .`, then
-    `docker compose up -d` and `docker compose ps` should show `healthy`
+    `docker compose up -d --build`, then and `docker compose ps` should show `healthy`
     within about 30 seconds, and `docker compose logs` the box's LAN
     addresses and `peers over TCP, uTP, DHT, LSD, trackers, WebRTC` (a
     missing uTP or WebRTC means a native module didn't build). Add the
@@ -323,8 +322,8 @@ hand:
     the settings, and `docker compose down` should log
     `SIGTERM received, shutting down` and stop in about a second. Repeat
     with `compose.bridge.yaml`: healthy, the page and the playlist work on
-    the host's LAN address. On a Raspberry Pi, `docker compose pull` should
-    fetch the arm64 image.
+    the host's LAN address. On a Raspberry Pi, the same build should
+    produce an arm64 image with uTP and WebRTC loaded.
 
 Real peer tests use your network and upload to the swarm (see
 [ARCHITECTURE.md](ARCHITECTURE.md#seeding)). Remove test torrents afterwards

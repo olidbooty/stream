@@ -97,25 +97,22 @@ Settings > Pages > Source: GitHub Actions.
 ## Running with Docker
 
 To keep the server on for the TV, run it on an always-on Linux box, such as
-a Raspberry Pi or a NAS, with Docker and the Compose plugin. Copy
-`compose.yaml` there (or clone the repository) and run:
+a Raspberry Pi or a NAS, with Docker and the Compose plugin. Clone the
+repository there and run:
 
 ```sh
-docker compose pull      # the published image, ghcr.io/olidbooty/stream
-docker compose up -d
+docker compose up -d --build
 ```
+
+This builds the image on the box, for whatever it runs on (`amd64`, or
+`arm64` on a 64-bit Raspberry Pi OS). The first build on a Pi takes a while,
+because `utp-native` has no prebuilt binary for ARM and is compiled; later
+builds reuse Docker's cache unless the dependencies change. No image is
+published yet (Decision #39).
 
 Then open `http://<the box's address>:1234` from any device on the network.
 `docker compose logs` shows the startup log with the LAN addresses and the
-DLNA name, and `docker compose pull && docker compose up -d` updates it. To
-build the image on the box from a clone instead, run
-`docker compose up -d --build`; on a Pi that takes a while, because
-`utp-native` has no prebuilt binary for ARM and is compiled.
-
-The image is published from `main` by `.github/workflows/docker.yml` for
-`amd64` and `arm64` (64-bit Raspberry Pi OS, most NAS boxes), after the same
-checks as the gallery. GitHub keeps a new package private: make it public
-once under the package's settings, or run `docker login ghcr.io` on the box.
+DLNA name. To update, `git pull` and run `docker compose up -d --build` again.
 
 What `compose.yaml` sets up (Decision #39):
 
@@ -138,7 +135,7 @@ What `compose.yaml` sets up (Decision #39):
 and keeps the volume; `docker compose down -v` also deletes the downloads.
 
 On macOS or Windows, Docker Desktop has no host networking by default, so use
-`compose.bridge.yaml` (`docker compose -f compose.bridge.yaml up -d`). It
+`compose.bridge.yaml` (`docker compose -f compose.bridge.yaml up -d --build`). It
 publishes the HTTP and peer ports instead. Multicast doesn't reach the
 container there, so VLC won't find the DLNA server and local peers aren't
 discovered: use the `/tv.m3u` playlist on the TV, and open the page on the
@@ -361,7 +358,7 @@ client/src/ui/            design system components (Decision #27)
 client/src/styles/        design tokens and component styles
 public/                   build output served by Express (gitignored)
 dist-gallery/             component gallery build for GitHub Pages (gitignored)
-.github/workflows/        publishes the gallery and the Docker image from main
+.github/workflows/        publishes the gallery from main
 Dockerfile                the server's image (step 5.1)
 compose.yaml              runs the image with host networking on a Linux box
 compose.bridge.yaml       the same on Docker's bridge network (no DLNA)

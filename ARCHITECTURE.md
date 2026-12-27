@@ -787,10 +787,10 @@ the server runs, so it is packaged to run on an always-on box:
   networking the container also has the box's host name, so the DLNA name
   (`stream on <host>`) and its UUID stay the same across new images.
   `compose.bridge.yaml` is the fallback for Docker Desktop, with `DLNA=0`.
-- `.github/workflows/docker.yml` builds `linux/amd64` and `linux/arm64`
-  (arm64 under QEMU) on every push to `main`, after lint, typecheck and the
-  tests, and pushes `ghcr.io/olidbooty/stream:latest` and a `sha-` tag. 32-bit
-  ARM (`armv7`) isn't built.
+- The image is built where it runs (`docker compose up -d --build`), so it
+  is whatever architecture the box is. Nothing is published for now (owner,
+  27 Dec 26); publishing amd64 and arm64 images to GitHub Container Registry
+  from `main` is a later step (5.1a), so a Pi can pull instead of compiling.
 
 ### Network exposure
 
@@ -890,4 +890,4 @@ design stays next to the code.
 | 36 | Where the disk limit setting is kept, and what happens at the limit | Decided | One JSON file, `DOWNLOAD_DIR/.settings.json`, written atomically like `.torrents` and changed from the page through `/api/settings`; `DISK_LIMIT_GB` is only the default (owner, 30 Oct 26). At the limit, torrents still downloading pause (`diskFull`) and adding or resuming answers `507`; they resume once usage is below it (owner, 30 Oct 26). Step 4.3. See [Disk limit and settings](#disk-limit-and-settings) |
 | 37 | DLNA server for browsing in VLC | Decided | Hand-written UPnP MediaServer on Express and `node:dgram`, on by default, with an on/off switch in Watch on TV saved as the `dlnaOn` setting (owner, 31 Oct 26; `DLNA=0` starts it off). Not available when `HOST` keeps the HTTP port local. One folder per torrent of its videos, same order as the playlist, with `?play` stream URLs and matching subtitles as `text/vtt` resources, which VLC lists as subtitle tracks. SSDP on UDP 1900 only answers and announces on LAN networks. The playlist stays as the fallback. Step 3.12. See [Browsing in VLC (DLNA)](#browsing-in-vlc-dlna) |
 | 38 | Cleaning up files no torrent owns | Decided | Listed under Settings (`GET /api/leftovers`) with a Delete button per entry, never deleted automatically at startup, since `DOWNLOAD_DIR` may hold the user's own files (owner, 30 Oct 26). Nothing is listed while a torrent lacks its file list. Removing a multi-file torrent also removes its empty folders (#35). Step 4.3. See [Leftover files](#leftover-files) |
-| 39 | How the server is packaged for an always-on box | Decided | A two-stage Docker image (`node:24-bookworm` to build, `-slim` to run, as the `node` user, `DOWNLOAD_DIR` a volume at `/downloads`, health check on `/api/client`) and a compose file with host networking, because DLNA and LSD multicast don't cross the bridge network; a bridge variant without DLNA for Docker Desktop. Published to `ghcr.io/olidbooty/stream` for amd64 and arm64 from `main`. Step 5.1. See [Running in Docker](#running-in-docker) |
+| 39 | How the server is packaged for an always-on box | Decided | A two-stage Docker image (`node:24-bookworm` to build, `-slim` to run, as the `node` user, `DOWNLOAD_DIR` a volume at `/downloads`, health check on `/api/client`) and a compose file with host networking, because DLNA and LSD multicast don't cross the bridge network; a bridge variant without DLNA for Docker Desktop. Built on the box with `docker compose up -d --build`; publishing images to GitHub Container Registry is a later step, 5.1a (owner, 27 Dec 26). Step 5.1. See [Running in Docker](#running-in-docker) |

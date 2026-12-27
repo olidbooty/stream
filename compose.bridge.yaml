@@ -1,14 +1,14 @@
 # Step 5.1: the same server on Docker's default bridge network, for hosts
 # where host networking isn't available (Docker Desktop on macOS or Windows).
-#   docker compose -f compose.bridge.yaml up -d
+#   docker compose -f compose.bridge.yaml up -d --build
 # Multicast doesn't reach the container here, so DLNA browsing in VLC and
 # local peer discovery (LSD) don't work: use the /tv.m3u playlist on the TV.
 # The startup log prints the container's own address, not the computer's, so
 # open http://<the computer's address>:1234.
 services:
   stream:
-    image: ghcr.io/olidbooty/stream:latest
     build: .
+    image: stream
     restart: unless-stopped
     environment:
       PORT: 1234

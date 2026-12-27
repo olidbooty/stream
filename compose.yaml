@@ -1,11 +1,10 @@
 # Step 5.1: run the server on an always-on Linux box (Raspberry Pi, NAS).
-#   docker compose pull && docker compose up -d   # the published image
-#   docker compose up -d --build                  # or build it on the box
+#   docker compose up -d --build
 # Then open http://<the box's address>:1234 from any device on the network.
 services:
   stream:
-    image: ghcr.io/olidbooty/stream:latest
     build: .
+    image: stream
     # Host networking, because the TV finds the server by multicast (SSDP on
     # UDP 1900 for DLNA, and LSD for local peers), which doesn't cross Docker's
     # bridge network. It also makes the startup log print the box's real LAN

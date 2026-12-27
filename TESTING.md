@@ -116,7 +116,8 @@ jsdom lacks three browser APIs the page uses:
   `buffered` on the element, and pass `createPlayer()` a `now` clock for the
   slow-download warning's delay. The arithmetic itself is pure
   (`client/src/buffer-health.ts`).
-  Real playback, seeking and subtitles are checked by hand in a browser.
+  Real playback in Chromium is covered by the end-to-end test below;
+  seeking and subtitles are checked by hand in a browser.
 
 The DLNA server's XML (`didl()`, `soapArgs()`, the SSDP messages) is pure
 and tested on its own; its routes are driven with supertest and SOAP bodies
@@ -236,8 +237,7 @@ open it with `npm run dev` at `/gallery/` and look at the states you touched,
 in light and dark and at phone width. When you add a component or a state,
 add an entry to `client/src/gallery/entries.ts`.
 
-Two tests keep it honest without screenshots (those come with Playwright in
-4.5):
+Two tests keep it honest without screenshots:
 
 - `client/src/gallery/gallery.test.ts` renders every entry in jsdom and fails
   if one throws or comes out empty, if a state badge tone has no entry, or if
@@ -246,11 +246,34 @@ Two tests keep it honest without screenshots (those come with Playwright in
   literal in `components.css` (use a token from `tokens.css`), on a `var()`
   no token defines, and if the forced dark theme drifts from the OS one.
 
+## End-to-end test
+
+`npm run test:e2e` (step 4.5) runs `e2e/playback.spec.ts` with
+[Playwright](https://playwright.dev) in Chromium. `playwright.config.ts`
+starts the built app with `npm start` on `127.0.0.1:1235` (`E2E_PORT`
+changes it), with a fresh `DOWNLOAD_DIR` in the system temp directory that
+global teardown removes, random peer ports, and DLNA and mDNS off. The test
+seeds `e2e/fixtures/clip.webm` from a WebTorrent client in the test process
+with the DHT, trackers and LSD off, adds it in the page with a magnet that
+carries only `x.pe=127.0.0.1:<seeder port>`, presses Play and waits for the
+`<video>` to pass one second with a picture and no error. Nothing leaves the
+machine, so it also runs where the DHT and trackers can't be reached.
+
+Playwright's Chromium has no H.264, so the fixture is VP9 and Opus (6 s,
+320x180, about 200 KB), made with `ffmpeg -f lavfi -i
+testsrc2=size=320x180:rate=25 -f lavfi -i sine=frequency=440 -t 6 -c:v
+libvpx-vp9 -b:v 200k -c:a libopus -b:a 48k clip.webm`.
+
+Install the browser once with `npx playwright install chromium`. It is not
+part of `npm test`, because it builds the app and needs that browser. Run it
+before pushing changes to adding torrents, streaming or the player. On a
+failure, `npx playwright test --trace on` records a trace to open with
+`npx playwright show-trace`.
+
 ## Manual testing
 
-Peer connectivity, playback and codecs can only be checked with the real
-client and a real browser. Until 4.5 adds a Playwright test, check them by
-hand:
+Peer connectivity with outside swarms, other browsers, codecs and TVs can
+only be checked with the real client and real devices. Check them by hand:
 
 1. `npm start` (it builds first), then open `http://localhost:1234`. Use
    `npm run dev` for quick UI work, but check playback against the built

@@ -398,6 +398,10 @@ const client = new WebTorrent({
   to `6881` and `6882`, fixed so they can be forwarded on the router; `0`
   picks a random port. Without incoming connections the client still works,
   but finds fewer peers.
+- Each torrent added before the client is listening waits with its own
+  `client.once('listening')`. Restoring ten or more saved torrents at startup
+  would trip Node's `MaxListenersExceededWarning`, so `allowListeningWaiters()`
+  raises the limit by the number restored until the client is listening.
 - The peer ports bind to `0.0.0.0` whatever `HOST` says. `HOST` only
   restricts the HTTP port (Risks & Decisions #8).
 - **UPnP and NAT-PMP are on by default in WebTorrent**: once listening, the

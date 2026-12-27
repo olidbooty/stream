@@ -185,6 +185,28 @@ describe('saving and restoring torrents', () => {
     ).toEqual(['Second', 'First']);
   });
 
+  it('restores many torrents without a listener leak warning', async () => {
+    // WebTorrent waits for the peer port with one 'listening' listener per
+    // torrent, so 11 restored torrents went past Node's limit of 10.
+    const hashes = Array.from({ length: 11 }, (_, index) =>
+      index.toString(16).padStart(40, '0'),
+    );
+    client.simulateListening();
+    for (const hash of hashes) await add(hash);
+    await saved.flush();
+
+    await startServer();
+
+    expect(client.torrents).toHaveLength(11);
+    expect(client.listenerCount('listening')).toBeGreaterThan(11);
+    expect(client.listenerCount('listening')).toBeLessThanOrEqual(
+      client.getMaxListeners(),
+    );
+    client.simulateListening();
+    expect(client.listenerCount('listening')).toBe(0);
+    expect(client.getMaxListeners()).toBe(10);
+  });
+
   it('restores the selection and paused state', async () => {
     // The fake's .torrent bytes don't parse, so the magnet link is used.
     vi.spyOn(console, 'warn').mockImplementation(() => {});

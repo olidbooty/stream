@@ -1,6 +1,7 @@
 import './styles/tokens.css';
 import './styles/components.css';
 import { createApi } from './api.js';
+import { helpGuide, isHelpShortcut } from './help-guide.js';
 import { STATUS_MESSAGES, startLiveUpdates } from './live-updates.js';
 import { createPlayer } from './player.js';
 import {
@@ -52,12 +53,23 @@ const settings = settingsPanel({
     confirmDialog(document.body, { message, confirmLabel: 'Delete' }),
 });
 
-// The page title with a link to the settings page beside it.
+// Step 2.8: how to use the page, behind the Help button and "?".
+const help = helpGuide(document.body);
+document.addEventListener('keydown', (event) => {
+  if (isHelpShortcut(event)) {
+    event.preventDefault();
+    help.toggle();
+  }
+});
+
+// The page title with the settings link and Help beside it.
 const settingsLink = linkButton({ label: 'Settings', href: SETTINGS_HREF });
 const title = app.querySelector('h1');
 const header = el('header', { className: 'page-header' });
 if (title) header.append(title);
-header.append(settingsLink);
+header.append(
+  el('div', { className: 'page-header__actions' }, settingsLink, help.button),
+);
 
 // Things set once and rarely changed: the TV address and the disk space.
 const settingsPage = el(
@@ -126,4 +138,14 @@ startLiveUpdates({
 
 // A tab opened in the background has no stream until it is shown.
 void refresh();
+// A new device gets the guide once; Help brings it back.
+help.openOnFirstVisit(storageOrNull());
 app.dataset.ready = 'true';
+
+function storageOrNull(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}

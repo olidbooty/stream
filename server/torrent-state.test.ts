@@ -201,6 +201,8 @@ describe('TorrentWatch', () => {
       const hashes = Array.from({ length: MAX_FAILED_TORRENTS + 1 }, (_, i) =>
         i.toString(16).padStart(40, '0'),
       );
+      // Added after startup, so WebTorrent isn't waiting for the peer port.
+      client.simulateListening();
       for (const hash of hashes) add(hash).simulateError();
 
       expect(watch.failed()).toHaveLength(MAX_FAILED_TORRENTS);

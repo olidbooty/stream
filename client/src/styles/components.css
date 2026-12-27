@@ -31,6 +31,12 @@ body {
   gap: var(--space-3);
 }
 
+.page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .settings-page {
   display: grid;
   gap: var(--space-5);
@@ -471,6 +477,63 @@ h2 {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+/* Help: the how-to guide (step 2.8). The content carries the padding, so
+   a click on the dialog itself is on the backdrop. */
+.help-guide {
+  width: min(var(--width-help), calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-5));
+  padding: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.help-guide::backdrop {
+  background: var(--color-backdrop);
+}
+
+.help-guide__content {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.help-guide__header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5) 0 var(--space-3);
+  margin-top: calc(-1 * var(--space-5));
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.help-guide__header h2 {
+  margin: 0;
+}
+
+.help-guide__section h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.help-guide__section ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.help-guide__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 /* Watch on TV: the playlist address for VLC */

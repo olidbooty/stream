@@ -148,7 +148,9 @@ computer's.
 
 ## Using the app
 
-Open the server's URL in a browser on any device on your network. Paste a
+Open the server's URL in a browser on any device on your network. **Help**
+in the header (or the `?` key) opens a short guide to the page; it opens by
+itself the first time a browser visits. Paste a
 magnet link or pick a `.torrent` file to add a torrent. The list below
 updates live with each torrent's state, progress, size, peers and speeds;
 expand a torrent to see its files, with the one the player will pick marked
@@ -176,7 +178,16 @@ switch under the description turns it off and on at once (players are told
 when it goes), and is saved with the other settings; it is also
 `{"dlnaOn": false}` at `/api/settings`.
 
-If the server isn't listed there (some routers block the multicast it uses),
+It should be listed within a few seconds of opening **Local network**. If it
+isn't, the server's terminal says why: `DLNA: answering a search from <TV's
+address>` means the TV's search arrived and was answered; no such line means
+the search never reached the computer (a firewall, or a router or mesh that
+drops multicast); `DLNA: can't send ...` on a Mac means the app the server runs
+in (Terminal, iTerm, VS Code) needs **Local Network** access under System
+Settings > Privacy & Security; then start the server again in a new terminal
+window, because a window that was already open can keep the block.
+
+If the server still isn't listed (some routers block the multicast it uses),
 **Watch on TV** also shows a playlist address like
 `http://192.168.1.20:1234/tv.m3u`. In VLC choose **Stream** (**Network
 Stream** in some versions), enter that address and save it as a favourite.
@@ -345,6 +356,7 @@ client/src/torrent-form.ts  add a magnet link or .torrent file
 client/src/torrent-list.ts  the live torrent list and its file lists
 client/src/tv-playlist.ts   Watch on TV on the settings page: the DLNA server's name and the playlist address for VLC
 client/src/settings-panel.ts  Settings: the disk limit, usage and leftover files
+client/src/help-guide.ts  the Help button and its how-to guide
 client/src/ui/            design system components (Decision #27)
 client/src/styles/        design tokens and component styles
 public/                   build output served by Express (gitignored)

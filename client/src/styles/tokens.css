@@ -61,6 +61,7 @@
   /* Layout widths */
   --width-page: 56rem;
   --width-dialog: 28rem;
+  --width-help: 40rem;
   --width-field: 18rem;
   --width-file-path: 16rem;
   /* The player's video never takes more than this share of the window's height */

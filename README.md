@@ -132,7 +132,8 @@ address>` means the TV's search arrived and was answered; no such line means
 the search never reached the computer (a firewall, or a router or mesh that
 drops multicast); `DLNA: can't send ...` on a Mac means the app the server runs
 in (Terminal, iTerm, VS Code) needs **Local Network** access under System
-Settings > Privacy & Security, then a restart of the server.
+Settings > Privacy & Security; then start the server again in a new terminal
+window, because a window that was already open can keep the block.
 
 If the server still isn't listed (some routers block the multicast it uses),
 **Watch on TV** also shows a playlist address like

@@ -325,7 +325,7 @@ export class SsdpServer {
     // Network access, while still letting players connect in over HTTP.
     const hint =
       code === 'EHOSTUNREACH' || code === 'EPERM' || code === 'EACCES'
-        ? ' (on a Mac, allow Local Network access for the app the server runs in: System Settings > Privacy & Security > Local Network)'
+        ? ' (on a Mac, allow Local Network access for the app the server runs in: System Settings > Privacy & Security > Local Network, then restart the server in a new window)'
         : '';
     this.logOnce(
       `send ${address} ${via ?? ''} ${code}`,

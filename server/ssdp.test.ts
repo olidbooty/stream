@@ -381,7 +381,7 @@ describe('SsdpServer', () => {
     // One per interface, though every announcement failed.
     expect(failures).toHaveLength(2);
     expect(failures[0]).toBe(
-      "DLNA: can't send to 239.255.255.250 via 192.168.1.20: send EHOSTUNREACH 239.255.255.250:1900 (on a Mac, allow Local Network access for the app the server runs in: System Settings > Privacy & Security > Local Network)",
+      "DLNA: can't send to 239.255.255.250 via 192.168.1.20: send EHOSTUNREACH 239.255.255.250:1900 (on a Mac, allow Local Network access for the app the server runs in: System Settings > Privacy & Security > Local Network, then restart the server in a new window)",
     );
     // Sending carries on, so it recovers once access is given.
     expect(socket.sent.length).toBeGreaterThan(20);

@@ -344,6 +344,20 @@ only be checked with the real client and real devices. Check them by hand:
    stops resolving. A second copy of the server on the network takes
    `stream-2.local`.
 
+11. For the Docker image (step 5.1), on Linux with Docker running:
+    `docker compose up -d --build`, then `docker compose ps` should show `healthy`
+    within about 30 seconds, and `docker compose logs` the box's LAN
+    addresses and `peers over TCP, uTP, DHT, LSD, trackers, WebRTC` (a
+    missing uTP or WebRTC means a native module didn't build). Add the
+    seeder from item 7 (`x.pe=127.0.0.1:<port>` works, as the container
+    shares the host's network), play it and check `/tv.m3u`, DLNA and `stream.local` as in
+    items 8 to 10. `docker compose restart` should restore the torrent and
+    the settings, and `docker compose down` should log
+    `SIGTERM received, shutting down` and stop in about a second. Repeat
+    with `compose.bridge.yaml`: healthy, the page and the playlist work on
+    the host's LAN address. On a Raspberry Pi, the same build should
+    produce an arm64 image with uTP and WebRTC loaded.
+
 Real peer tests use your network and upload to the swarm (see
 [ARCHITECTURE.md](ARCHITECTURE.md#seeding)). Remove test torrents afterwards
 and clear the download directory.

@@ -21,14 +21,17 @@ export default mergeConfig(
           test: {
             name: 'client',
             environment: 'jsdom',
-            include: ['client/**/*.test.ts', 'test/**/*.test.ts'],
+            include: ['client/**/*.test.{ts,tsx}', 'test/**/*.test.ts'],
+            // Preact renders state changes at once, as a page module's
+            // render() does, so a test can check the page straight after.
+            setupFiles: ['client/src/test-setup.ts'],
           },
         },
       ],
       coverage: {
         provider: 'v8',
-        include: ['server/**/*.ts', 'client/src/**/*.ts'],
-        exclude: ['**/*.test.ts', 'server/index.ts'],
+        include: ['server/**/*.ts', 'client/src/**/*.{ts,tsx}'],
+        exclude: ['**/*.test.{ts,tsx}', 'server/index.ts'],
       },
     },
   }),

@@ -1,7 +1,8 @@
 import './styles/tokens.css';
 import './styles/components.css';
+import { render } from 'preact';
 import { createApi } from './api.js';
-import { helpGuide, isHelpShortcut } from './help-guide.js';
+import { HelpGuide } from './help-guide.js';
 import { STATUS_MESSAGES, startLiveUpdates } from './live-updates.js';
 import { mediaList } from './media-list.js';
 import { createPlayer } from './player.js';
@@ -14,19 +15,15 @@ import { diskFullMessage, settingsPanel } from './settings-panel.js';
 import { torrentForm } from './torrent-form.js';
 import { torrentList } from './torrent-list.js';
 import { tvPlaylist } from './tv-playlist.js';
-import { linkButton } from './ui/button.js';
+import { LinkButton } from './ui/button.js';
 import { confirmDialog } from './ui/confirm-dialog.js';
 import { el } from './ui/dom.js';
-import { statusBanner } from './ui/status-banner.js';
+import { StatusBanner } from './ui/status-banner.js';
 
 const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('index.html is missing the #app element');
 
 const api = createApi();
-const banner = statusBanner();
-// Decision #36: the list says when the disk limit holds downloads back.
-const diskBanner = statusBanner();
-diskBanner.element.dataset.tone = 'warning';
 
 // Pulls the list once after an add or remove, so it changes straight away
 // instead of on the next event.
@@ -56,48 +53,63 @@ const settings = settingsPanel({
     confirmDialog(document.body, { message, confirmLabel: 'Delete' }),
 });
 
-// Step 2.8: how to use the page, behind the Help button and "?".
-const help = helpGuide(document.body);
-document.addEventListener('keydown', (event) => {
-  if (isHelpShortcut(event)) {
-    event.preventDefault();
-    help.toggle();
-  }
-});
-
-// The page title with the settings link and Help beside it.
-const settingsLink = linkButton({ label: 'Settings', href: SETTINGS_HREF });
-const title = app.querySelector('h1');
+// The parts of the page main.ts draws itself: the header and the two
+// banners over the list. A banner's slot takes no space of its own, so a
+// hidden banner leaves no gap in the page's grid.
 const header = el('header', { className: 'page-header' });
-if (title) header.append(title);
-header.append(
-  el('div', { className: 'page-header__actions' }, settingsLink, help.button),
-);
+const banners = {
+  // Live updates being down.
+  status: el('div', { className: 'page-slot' }),
+  // Decision #36: the list says when the disk limit holds downloads back.
+  disk: el('div', { className: 'page-slot' }),
+};
+let listShown = true;
+let statusMessage: string | null = null;
+let diskMessage: string | null = null;
+
+function draw(): void {
+  render(
+    <>
+      <h1>stream</h1>
+      <div class="page-header__actions">
+        <LinkButton href={SETTINGS_HREF} hidden={!listShown}>
+          Settings
+        </LinkButton>
+        {/* Step 2.8: how to use the page, behind Help and "?". A new device
+            gets the guide once. */}
+        <HelpGuide storage={storageOrNull()} />
+      </div>
+    </>,
+    header,
+  );
+  render(<StatusBanner message={statusMessage} />, banners.status);
+  render(
+    <StatusBanner message={listShown ? diskMessage : null} tone="warning" />,
+    banners.disk,
+  );
+}
 
 // Things set once and rarely changed: the TV address and the disk space.
-const settingsPage = el(
-  'div',
-  { className: 'settings-page' },
-  el('div', {}, linkButton({ label: 'Back to torrents', href: '#' })),
-  tv.element,
-  settings.element,
-);
+const back = el('div');
+render(<LinkButton href="#">Back to torrents</LinkButton>, back);
+const settingsPage = el('div', { className: 'settings-page' });
+settingsPage.append(back, tv.element, settings.element);
 
-app.prepend(header);
-app.append(
+app.replaceChildren(
+  header,
   form,
-  banner.element,
-  diskBanner.element,
+  banners.status,
+  banners.disk,
   list.element,
   media.element,
   settingsPage,
   player.element,
 );
+draw();
 
 // Three views: the list, the player at #play/<infoHash>/<index>, or the
 // settings page at #settings. The live list keeps running under the other
 // two; the player shows its stats.
-let listShown = true;
 function route(): void {
   const play = parsePlayRoute(location.hash);
   const settingsShown = !play && isSettingsRoute(location.hash);
@@ -111,8 +123,7 @@ function route(): void {
       if (!listShown) media.element.hidden = true;
     });
   }
-  diskBanner.element.hidden = !listShown || !diskBanner.element.textContent;
-  settingsLink.hidden = !listShown;
+  draw();
   settingsPage.hidden = !settingsShown;
   tv.setShown(settingsShown);
   settings.setShown(settingsShown);
@@ -133,24 +144,20 @@ startLiveUpdates({
   onTorrents: (torrents) => {
     list.update(torrents);
     player.update(torrents);
-    const message = diskFullMessage(torrents);
-    if (message) diskBanner.show(message);
-    else diskBanner.hide();
-    if (!listShown) diskBanner.element.hidden = true;
+    diskMessage = diskFullMessage(torrents);
+    draw();
     // Usage changes as torrents download.
     settings.refresh();
   },
   onStatus: (status) => {
-    if (status === 'live') banner.hide();
-    else banner.show(STATUS_MESSAGES[status]);
+    statusMessage = status === 'live' ? null : STATUS_MESSAGES[status];
+    draw();
     list.setStale(status !== 'live');
   },
 });
 
 // A tab opened in the background has no stream until it is shown.
 void refresh();
-// A new device gets the guide once; Help brings it back.
-help.openOnFirstVisit(storageOrNull());
 app.dataset.ready = 'true';
 
 function storageOrNull(): Storage | null {

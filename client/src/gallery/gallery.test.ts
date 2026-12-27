@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entries } from './entries.js';
-import { renderGallery, setTheme } from './render.js';
+import { renderEntry, renderGallery, setTheme } from './render.js';
 
 // jsdom has no showModal() or close(); stand in for the browser's.
 beforeEach(() => {
@@ -22,7 +22,7 @@ describe('gallery entries', () => {
   it.each(
     entries.map((entry) => [`${entry.component}: ${entry.state}`, entry]),
   )('%s renders', (_name, entry) => {
-    const element = entry.render();
+    const element = renderEntry(entry);
     document.body.append(element);
     expect(element.isConnected).toBe(true);
     expect(
@@ -37,7 +37,7 @@ describe('gallery entries', () => {
 
   it('shows a badge for every state tone', () => {
     for (const entry of entries.filter((e) => e.component === 'State badge')) {
-      document.body.append(entry.render());
+      document.body.append(renderEntry(entry));
     }
     const tones = Array.from(
       document.querySelectorAll<HTMLElement>('.state-badge'),
@@ -57,15 +57,15 @@ describe('gallery entries', () => {
 
   it('opens the confirm dialog from its button', () => {
     const entry = entries.find((e) => e.component === 'Confirm dialog')!;
-    const open = entry.render() as HTMLButtonElement;
-    document.body.append(open);
-    open.click();
+    const frame = renderEntry(entry);
+    document.body.append(frame);
+    frame.querySelector('button')!.click();
     expect(document.querySelector('dialog')?.open).toBe(true);
   });
 
   it('shows the files of an expanded row', () => {
     const entry = entries.find((e) => e.state === 'expanded with files')!;
-    const element = entry.render();
+    const element = renderEntry(entry);
     expect(
       element.querySelector('.torrent__toggle')?.getAttribute('aria-expanded'),
     ).toBe('true');

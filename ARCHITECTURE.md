@@ -10,7 +10,7 @@ for the plan see [PROJECT_MANAGEMENT.md](PROJECT_MANAGEMENT.md).
 browser                                   Node (server/)
 ┌──────────────────────────────┐          ┌───────────────────────────────┐
 │ client/index.html            │  GET /   │ createApp({ client })         │
-│ client/src/main.ts (bundled  │ ───────▶ │   express.static(public/)     │
+│ client/src/main.tsx (bundled │ ───────▶ │   express.static(public/)     │
 │ by Vite into public/assets/) │          │   GET /api/client (status)    │
 │ add form, live torrent list, │ ◀─ SSE ─ │   /api/torrents (add, list,   │
 │ player, Watch on TV          │          │     remove, pause, resume)    │
@@ -277,31 +277,36 @@ the list and the list is dimmed until the stream opens again.
 
 ## The page
 
-`client/src/main.ts` only wires modules together; each module takes what it
+`client/src/main.tsx` only wires modules together; each module takes what it
 needs as arguments, so it can be tested in jsdom (see
-[TESTING.md](TESTING.md#client-tests)):
+[TESTING.md](TESTING.md#client-tests)). A page module (`.tsx`) makes its own
+root element, such as the list's `<section>`, hands it to `main.tsx`, and
+renders its content into it with Preact's `render()` whenever its state
+changes (step 3.5a). Its methods (`update()`, `setShown()`, `open()` and so
+on) are how `main.tsx` and the tests drive it:
 
 | Module | Does |
 | ------ | ---- |
 | `api.ts` | `createApi()`: typed calls to `/api/torrents`. A non-2xx answer throws `ApiError` carrying the server's `error` text, which the UI shows as is, so validation stays on the server |
-| `torrent-form.ts` | Adds a magnet link (JSON) or a `.torrent` file (the `File` as the raw body) |
-| `torrent-list.ts` | One row per torrent, keyed by info hash and updated in place, so the once-a-second updates never rebuild what the user is focused on. A row fetches `GET /api/torrents/:infoHash` when it is expanded, and again only when its metadata arrives. Remove asks first, since it deletes the files; Retry adds a failed torrent's magnet link again (Decision #22) |
+| `torrent-form.tsx` | Adds a magnet link (JSON) or a `.torrent` file (the `File` as the raw body) |
+| `torrent-list.tsx` | One row per torrent, keyed by info hash and updated in place, so the once-a-second updates never rebuild what the user is focused on. A row fetches `GET /api/torrents/:infoHash` when it is expanded, and again only when its metadata arrives. Remove asks first, since it deletes the files; Retry adds a failed torrent's magnet link again (Decision #22) |
 | `live-updates.ts` | The page's event stream (above) |
 | `format.ts` | Sizes, speeds, percentages and state labels, including "Checking files" for a `connecting` torrent with `hasMetadata && !ready` (Decision #24); subtitle track names and the player's stats line |
 | `buffer-health.ts` | Step 3.5, as pure functions: seconds buffered ahead of the playhead from `video.buffered`, the video's average bitrate (file size over duration), and whether the download is too slow to keep up. See [Buffer health](#buffer-health) |
 | `media-error.ts` | The player's messages for each `MediaError` code and for a sound-only video (step 4.2a), as pure functions |
-| `tv-playlist.ts` | The **Watch on TV** section of the settings page (step 3.11): asks `GET /api/tv` for the playlist's address and, from 3.12, the DLNA server's name to look for in VLC's Local network; shows the address with a Copy button where the page has a clipboard, and hides itself when the server can't answer. See [Watching on a TV](#watching-on-a-tv) |
-| `settings-panel.ts` | The **Disk space** section of the settings page (Decision #36): usage, the disk limit form and the leftover files with their Delete buttons (#38). Also `diskFullMessage()`, the warning banner the list shows while a torrent is `diskFull`, since the usage itself is only on the settings page. See [Disk limit and settings](#disk-limit-and-settings) |
-| `player-route.ts` | The page's addresses: the player at `#play/<infoHash>/<index>` and the settings page at `#settings`, opened from the Settings link in the header. `main.ts` shows the list, the player or the settings page on `hashchange`, so Back closes the player or the settings and a link opens either on another device. The TV address and the disk space are on their own page because each is set once and rarely changed, which keeps the list page to adding and watching torrents |
-| `player.ts` | `createPlayer()`: fetches the torrent, starts the video's background download if it isn't selected (Decision #18), and shows `videoPlayer` with the stream URL and a `<track>` per matched subtitle. Maps media events to a status line: Loading, Buffering, "Waiting for data from peers" after 5 s of `waiting` or on `stalled` while waiting, and, from 4.2a, a message per `MediaError` code naming the file and its container (`media-error.ts`): not supported, can't decode, or cut off with a Retry that reloads the stream and seeks back. A video whose metadata loads with `videoWidth` 0 gets a sound-only warning. Errors and the warning use the status banner's look and stay up through later `playing` events until the next load. Closing removes the `src` and calls `load()`, which aborts the range request so the server stops prioritising its pieces. The stats line follows the page's one event stream (Decision #21) and, from 3.5, adds the seconds buffered ahead; a separate warning line says when the download is slower than the video ([Buffer health](#buffer-health)) |
+| `tv-playlist.tsx` | The **Watch on TV** section of the settings page (step 3.11): asks `GET /api/tv` for the playlist's address and, from 3.12, the DLNA server's name to look for in VLC's Local network; shows the address with a Copy button where the page has a clipboard, and hides itself when the server can't answer. See [Watching on a TV](#watching-on-a-tv) |
+| `settings-panel.tsx` | The **Disk space** section of the settings page (Decision #36): usage, the disk limit form and the leftover files with their Delete buttons (#38). Also `diskFullMessage()`, the warning banner the list shows while a torrent is `diskFull`, since the usage itself is only on the settings page. See [Disk limit and settings](#disk-limit-and-settings) |
+| `player-route.ts` | The page's addresses: the player at `#play/<infoHash>/<index>` and the settings page at `#settings`, opened from the Settings link in the header. `main.tsx` shows the list, the player or the settings page on `hashchange`, so Back closes the player or the settings and a link opens either on another device. The TV address and the disk space are on their own page because each is set once and rarely changed, which keeps the list page to adding and watching torrents |
+| `player.tsx` | `createPlayer()`: fetches the torrent, starts the video's background download if it isn't selected (Decision #18), and shows `VideoPlayer` with the stream URL and a `<track>` per matched subtitle. Maps media events to a status line: Loading, Buffering, "Waiting for data from peers" after 5 s of `waiting` or on `stalled` while waiting, and, from 4.2a, a message per `MediaError` code naming the file and its container (`media-error.ts`): not supported, can't decode, or cut off with a Retry that reloads the stream and seeks back. A video whose metadata loads with `videoWidth` 0 gets a sound-only warning. Errors and the warning use the status banner's look and stay up through later `playing` events until the next load. Closing removes the `src` and calls `load()`, which aborts the range request so the server stops prioritising its pieces. The stats line follows the page's one event stream (Decision #21) and, from 3.5, adds the seconds buffered ahead; a separate warning line says when the download is slower than the video ([Buffer health](#buffer-health)) |
 
 Response types are imported from `server/torrents-api.ts` with `import type`,
 which the build erases, so the client and server can't drift apart.
 
 ### Design system
 
-Decision #27: no framework or component library. The page is small and is
-opened on phones and TV browsers, so it ships plain TypeScript and CSS:
+Decision #27: our own components on native HTML, no component library. The
+page is small and is opened on phones and TV browsers, so it ships Preact
+(step 3.5a; the page's script went from 12 to 18 kB gzipped) and plain CSS:
 
 - **Tokens** in `client/src/styles/tokens.css`: colour roles (including
   `--color-warning`, for something that still works but needs attention,
@@ -316,26 +321,35 @@ opened on phones and TV browsers, so it ships plain TypeScript and CSS:
   dark`, unless `data-theme="light"` is set on `<html>`; `data-theme="dark"`
   forces them. The two dark blocks must match, which the same test checks.
   The gallery uses this; the main page has no switch yet.
-- **Components** in `client/src/ui/`, each a function that takes plain data
-  and returns elements, styled by `client/src/styles/components.css`:
-  `button`, `field`, `stateBadge`, `progressBar` (native `<progress>`),
-  `fileList`, `torrentRow`, `statusBanner`, `confirmDialog` (native
-  `<dialog>`) and `videoPlayer` (native `<video controls>`, 3.4), with
-  `linkButton` for actions that are navigation, such as Play. None of them calls the API, so the component gallery
-  renders them with `client/src/sample-data.ts`.
+- **Components** in `client/src/ui/`, Preact function components that take
+  plain data as props, styled by `client/src/styles/components.css`:
+  `Button`, `Field`, `StateBadge`, `ProgressBar` (native `<progress>`),
+  `FileList`, `TorrentRow`, `StatusBanner`, `ConfirmDialog` (native
+  `<dialog>`, shown by `confirmDialog()`) and `VideoPlayer` (native
+  `<video controls>`, 3.4), with `LinkButton` for actions that are
+  navigation, such as Play. None of them calls the API, so the component
+  gallery renders them with `client/src/sample-data.ts`. State lives in the
+  page modules, which render the components again on every change; Preact
+  keeps the elements that didn't change, so focus and screen reader
+  announcements behave as before. The Help guide (`HelpGuide`) holds its own
+  open state with hooks. `useUniqueId()` (`ui/dom.ts`) gives label and ARIA
+  ids, since Preact's `useId()` repeats across the page's render roots.
 - **Gallery** (step 2.7): `client/gallery/index.html` shows every component
   in each state, plus the add form and torrent list with a stubbed API. The
-  states are one registry, `client/src/gallery/entries.ts`, which the page
+  states are one registry, `client/src/gallery/entries.tsx`, which the page
   and its smoke test both walk. Add an entry for each new component or state.
   It is published to GitHub Pages from `main`; see the
   [README](README.md#component-gallery).
 
-Use these for new UI rather than adding styles. By 3.11 the gallery shows
+Use these for new UI rather than adding styles. By 3.11 the gallery showed
 twelve component groups (the nine above, plus the add form, torrent list and
 Watch on TV), past Decision #27's "about ten", and the custom player controls
-(3.6 to 3.9) add about six more with their own state. So step 3.5a moves the
-components to Preact before 3.6. The tokens, `components.css` and its class
-names, the gallery registry and the rules above stay as they are.
+(3.6 to 3.9) add about six more with their own state. So step 3.5a moved the
+components to Preact before 3.6, with the page looking and behaving the
+same: the gallery and the page render pixel for pixel as before. The tokens,
+`components.css` and its class names, the gallery registry and the rules
+above stayed as they were. JSX is compiled by Vite with `jsxImportSource:
+preact` from `tsconfig.json`; there is no Preact Vite plugin or `preact/compat`.
 
 ## Target design
 
@@ -1042,7 +1056,7 @@ design stays next to the code.
 | 24 | State timing | Decided | Accepted: a new torrent shows `connecting` for about 30 s before `noPeers` (WebTorrent's fixed check interval), and verifying existing data also shows as `connecting`; the UI can tell that apart with `hasMetadata && !ready` |
 | 25 | Tracker peer addresses garbled by `bittorrent-tracker` | Decided | Found in the 2.6 real-swarm check. Worked around in our code: `addTorrent()` repairs the addresses before WebTorrent tries them. Remove once fixed upstream. See [Creating the client](#creating-the-client) |
 | 26 | uTP is tried first and TCP only after about 41 s | Decided | Accepted: keep uTP on. It only slows peers down where UDP is blocked, and the DHT fails there too. Revisit (uTP off by default, `UTP=1` to turn it on, a startup warning when the DHT finds no nodes) if users report `noPeers` on such networks |
-| 27 | UI design system and component library | Decided | Our own design system: design tokens as CSS custom properties (#29, #30) and components on native HTML, no component library. Plain TypeScript render functions until the UI passed about ten components; revisited 30 Oct 26 with twelve and the custom controls to come, and the owner chose Preact, the smallest step up (step 3.5a, before 3.6). See [Design system](#design-system) |
+| 27 | UI design system and component library | Decided | Our own design system: design tokens as CSS custom properties (#29, #30) and components on native HTML, no component library. Plain TypeScript render functions until the UI passed about ten components; revisited 30 Oct 26 with twelve and the custom controls to come, and the owner chose Preact, the smallest step up. Moved in step 3.5a, before 3.6. See [Design system](#design-system) |
 | 28 | DHT found no nodes on a host with IPv6 | Decided | Found when a trackerless magnet got no peers on the owner's Mac. `createTorrentClient()` makes DNS lookups prefer IPv4 for the whole process and bootstraps the DHT from a wider router list including `dht.libtorrent.org:25401`. Remove the DNS setting once `k-rpc-socket` looks up IPv4 itself. See [Creating the client](#creating-the-client) |
 | 29 | Design tokens are not the only source of colours and sizes | Decided | Found in the 23 Oct 26 frontend review: `components.css` hard-coded ten colours, lengths and opacities. They are tokens now, and a test fails on any colour, length or opacity literal in `components.css`. Step 2.7. See [Design system](#design-system) |
 | 30 | Dark mode can only follow the OS setting | Decided | `data-theme="light"` or `"dark"` on `<html>` forces a theme; without it `prefers-color-scheme` decides. Plain duplicated dark values rather than CSS `light-dark()`, which older TV browsers lack. Step 2.7 |

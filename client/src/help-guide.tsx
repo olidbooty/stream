@@ -1,5 +1,7 @@
-import { button } from './ui/button.js';
-import { el, uniqueId } from './ui/dom.js';
+import { createPortal } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Button } from './ui/button.js';
+import { useUniqueId } from './ui/dom.js';
 
 // Step 2.8: a short guide to using the page, in a dialog that the Help
 // button in the header opens and closes. It is static text, so it works
@@ -85,99 +87,116 @@ export const HELP_SECTIONS: Section[] = [
 // Where the guide remembers that it has opened once on this device.
 export const HELP_SEEN_KEY = 'stream.helpSeen';
 
-type SeenStorage = Pick<Storage, 'getItem' | 'setItem'>;
+export type SeenStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-export interface HelpGuide {
-  // The Help button for the header: it opens the guide, or closes it.
-  button: HTMLButtonElement;
-  dialog: HTMLDialogElement;
-  open(): void;
-  close(): void;
-  toggle(): void;
-  // Opens the guide on a device's first visit, and remembers that it did.
-  openOnFirstVisit(storage: SeenStorage | null): void;
+// Whether this is the device's first visit, remembered as it is asked.
+function firstVisit(storage: SeenStorage | null): boolean {
+  try {
+    if (!storage || storage.getItem(HELP_SEEN_KEY)) return false;
+    storage.setItem(HELP_SEEN_KEY, '1');
+    return true;
+  } catch {
+    // Storage can be blocked (private windows); then never open it.
+    return false;
+  }
 }
 
-export function helpGuide(parent: HTMLElement): HelpGuide {
-  const titleId = uniqueId('help-title');
-  const closeButton = button({ label: 'Close', onClick: () => close() });
-  const content = el(
-    'div',
-    { className: 'help-guide__content' },
-    // Close is at the top, so focusing it doesn't scroll to the end.
-    el(
-      'div',
-      { className: 'help-guide__header' },
-      el('h2', { text: 'How to use stream', attrs: { id: titleId } }),
-      closeButton,
-    ),
-    ...HELP_SECTIONS.map(({ heading, items }) =>
-      el(
-        'section',
-        { className: 'help-guide__section' },
-        el('h3', { text: heading }),
-        el('ul', {}, ...items.map((text) => el('li', { text }))),
-      ),
-    ),
-    el(
-      'p',
-      { className: 'help-guide__hint' },
-      'Press ? to open or close this guide.',
-    ),
-  );
-  const dialog = el(
-    'dialog',
-    { className: 'help-guide', attrs: { 'aria-labelledby': titleId } },
-    content,
-  );
-  const helpButton = button({ label: 'Help', onClick: () => toggle() });
-  helpButton.setAttribute('aria-haspopup', 'dialog');
-  helpButton.setAttribute('aria-expanded', 'false');
+export interface HelpGuideProps {
+  // Where the first visit is remembered; with none, the guide never opens
+  // by itself.
+  storage?: SeenStorage | null;
+  // Where the dialog goes: the page's <body>.
+  parent?: HTMLElement;
+}
 
-  function open(): void {
-    if (dialog.open) return;
-    if (!dialog.isConnected) parent.append(dialog);
-    dialog.showModal();
-    helpButton.setAttribute('aria-expanded', 'true');
-    closeButton.focus();
+// The Help button for the header, which opens the guide or closes it, and
+// the guide's dialog. "?" does the same, and a device's first visit opens it.
+export function HelpGuide({
+  storage = null,
+  parent = document.body,
+}: HelpGuideProps) {
+  const titleId = useUniqueId('help-title');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+
+  function show(): void {
+    const element = dialog.current;
+    if (!element || element.open) return;
+    element.showModal();
+    setOpen(true);
+    closeButton.current?.focus();
   }
 
   function close(): void {
-    if (dialog.open) dialog.close();
+    if (dialog.current?.open) dialog.current.close();
   }
 
   function toggle(): void {
-    if (dialog.open) close();
-    else open();
+    if (dialog.current?.open) close();
+    else show();
   }
 
-  // Escape closes the dialog without going through close().
-  dialog.addEventListener('close', () => {
-    helpButton.setAttribute('aria-expanded', 'false');
-  });
-  // The content fills the dialog, so a click on the dialog itself is a
-  // click on the backdrop around it.
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) close();
-  });
+  // Once, as the page starts.
+  useLayoutEffect(() => {
+    if (firstVisit(storage)) show();
+  }, []);
 
-  return {
-    button: helpButton,
-    dialog,
-    open,
-    close,
-    toggle,
-    openOnFirstVisit(storage) {
-      try {
-        if (!storage || storage.getItem(HELP_SEEN_KEY)) return;
-        storage.setItem(HELP_SEEN_KEY, '1');
-      } catch {
-        // Storage can be blocked (private windows); then never open it.
-        return;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isHelpShortcut(event)) {
+        event.preventDefault();
+        toggle();
       }
-      open();
-    },
-  };
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  return (
+    <>
+      <Button aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
+        Help
+      </Button>
+      {createPortal(
+        // biome-ignore lint/a11y/useKeyWithClickEvents: a click on the backdrop; Escape closes it from the keyboard.
+        <dialog
+          ref={dialog}
+          class="help-guide"
+          aria-labelledby={titleId}
+          // Escape closes the dialog without going through close().
+          onClose={() => setOpen(false)}
+          // The content fills the dialog, so a click on the dialog itself
+          // is a click on the backdrop around it.
+          onClick={(event) => {
+            if (event.target === dialog.current) close();
+          }}
+        >
+          <div class="help-guide__content">
+            {/* Close is at the top, so focusing it doesn't scroll to the end. */}
+            <div class="help-guide__header">
+              <h2 id={titleId}>How to use stream</h2>
+              <Button ref={closeButton} onClick={close}>
+                Close
+              </Button>
+            </div>
+            {HELP_SECTIONS.map(({ heading, items }) => (
+              <section class="help-guide__section" key={heading}>
+                <h3>{heading}</h3>
+                <ul>
+                  {items.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <p class="help-guide__hint">Press ? to open or close this guide.</p>
+          </div>
+        </dialog>,
+        parent,
+      )}
+    </>
+  );
 }
 
 // "?" opens or closes the guide, except while typing in a field.

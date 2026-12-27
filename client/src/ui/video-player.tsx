@@ -1,0 +1,157 @@
+import { Fragment, type Ref } from 'preact';
+import { Button, LinkButton } from './button.js';
+
+export interface VideoTrack {
+  src: string;
+  // BCP 47 code, or null when the file name has none.
+  language: string | null;
+  label: string;
+}
+
+// `info` for passing states such as buffering; `warning` and `error` show
+// as a status banner, `warning` while something still plays.
+export type PlayerStatusTone = 'info' | 'warning' | 'error';
+
+// A button after the status message, such as Retry.
+export interface PlayerStatusAction {
+  label: string;
+  onClick(): void;
+}
+
+// A short line over the playback state.
+export interface PlayerStatus {
+  message: string;
+  tone?: PlayerStatusTone;
+  action?: PlayerStatusAction;
+}
+
+// The episode offered once the video ends (step 3.15), with how many seconds
+// are left before it starts.
+export interface UpNext {
+  title: string;
+  href: string;
+  seconds: number;
+  // Play now was pressed. It is a link to href, so the page goes there too.
+  onPlay(): void;
+  onCancel(): void;
+}
+
+export interface VideoPlayerProps {
+  title: string;
+  // Left out in the gallery, which has no server to stream from.
+  src?: string;
+  tracks: VideoTrack[];
+  // Where "Back to torrents" goes.
+  backHref: string;
+  status?: PlayerStatus | null;
+  stats?: string;
+  // A warning that the download isn't keeping up (step 3.5).
+  health?: string | null;
+  // The "Next: ..." countdown.
+  upNext?: UpNext | null;
+  videoRef?: Ref<HTMLVideoElement>;
+}
+
+function Status({ status }: { status: PlayerStatus | null }) {
+  const tone = status?.tone ?? 'info';
+  return (
+    // role=status, so "Buffering" is announced without stealing focus.
+    <p
+      class={
+        tone === 'info'
+          ? 'video-player__status'
+          : 'video-player__status status-banner'
+      }
+      role="status"
+      data-tone={status ? tone : undefined}
+      hidden={status === null}
+    >
+      {status?.message ?? ''}
+      {status?.action && (
+        <Button onClick={status.action.onClick}>{status.action.label}</Button>
+      )}
+    </p>
+  );
+}
+
+// Announced once, when it appears; the seconds left tick in their own
+// element, hidden from screen readers so they aren't read every second.
+function UpNextPanel({ next }: { next: UpNext | null }) {
+  return (
+    <div class="video-player__next" hidden={next === null}>
+      {next && (
+        // Keyed, so a different episode is announced afresh.
+        <Fragment key={next.href}>
+          <p class="video-player__next-title" role="status">
+            {`Next: ${next.title}`}
+          </p>
+          <span class="video-player__next-countdown" aria-hidden="true">
+            {`Starts in ${next.seconds} s`}
+          </span>
+          <LinkButton variant="primary" href={next.href} onClick={next.onPlay}>
+            Play now
+          </LinkButton>
+          <Button onClick={next.onCancel}>Cancel</Button>
+        </Fragment>
+      )}
+    </div>
+  );
+}
+
+// The player view: a native <video> with controls, its subtitle tracks, a
+// status line for buffering and errors, a buffer health warning, and the
+// download's stats. Plain data in, elements out; player.ts wires it to the
+// media events and the API.
+export function VideoPlayer({
+  title,
+  src,
+  tracks,
+  backHref,
+  status = null,
+  stats = '',
+  health = null,
+  upNext = null,
+  videoRef,
+}: VideoPlayerProps) {
+  return (
+    <section class="video-player" aria-label={`Playing ${title}`}>
+      <div class="video-player__head">
+        <LinkButton href={backHref}>Back to torrents</LinkButton>
+        <h2 class="video-player__title">{title}</h2>
+      </div>
+      {/* biome-ignore lint/a11y/useMediaCaption: the tracks are the subtitles that come with the video, when it has any. */}
+      <video
+        ref={videoRef}
+        class="video-player__video"
+        controls
+        playsInline
+        preload="metadata"
+        src={src}
+      >
+        {tracks.map((track) => (
+          <track
+            key={track.src}
+            kind="subtitles"
+            src={track.src}
+            label={track.label}
+            srclang={track.language ?? undefined}
+          />
+        ))}
+      </video>
+      <UpNextPanel next={upNext} />
+      <Status status={status} />
+      {/* Its own status, so the warning is announced once when it appears,
+          apart from the buffering line and from the stats, which change
+          every second. Preact only touches it on a change. */}
+      <p
+        class="video-player__health status-banner"
+        role="status"
+        data-tone="warning"
+        hidden={health === null}
+      >
+        {health ?? ''}
+      </p>
+      <p class="video-player__stats">{stats}</p>
+    </section>
+  );
+}

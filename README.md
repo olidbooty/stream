@@ -378,16 +378,16 @@ server/ssdp.ts            SSDP: announces the DLNA server and answers searches o
 server/mdns.ts            mDNS: answers lookups of stream.local on UDP 5353
 server/qr-code.ts         the startup QR code of the LAN address
 server/network.ts         the machine's LAN addresses and interfaces
-client/src/main.ts        page entry point: wires the modules below together
+client/src/main.tsx       page entry point: wires the modules below together
 client/src/api.ts         typed client for /api/torrents
 client/src/live-updates.ts  the page's one event stream (Decision #21)
-client/src/torrent-form.ts  add a magnet link or .torrent file
-client/src/torrent-list.ts  the live torrent list and its file lists
-client/src/media-list.ts    the media folder's videos, under the torrents
-client/src/tv-playlist.ts   Watch on TV on the settings page: the DLNA server's name and the playlist address for VLC
-client/src/settings-panel.ts  Settings: the disk limit, usage and leftover files
-client/src/help-guide.ts  the Help button and its how-to guide
-client/src/ui/            design system components (Decision #27)
+client/src/torrent-form.tsx add a magnet link or .torrent file
+client/src/torrent-list.tsx the live torrent list and its file lists
+client/src/media-list.tsx   the media folder's videos, under the torrents
+client/src/tv-playlist.tsx  Watch on TV on the settings page: the DLNA server's name and the playlist address for VLC
+client/src/settings-panel.tsx Settings: the disk limit, usage and leftover files
+client/src/help-guide.tsx the Help button and its how-to guide
+client/src/ui/            design system components in Preact (Decision #27)
 client/src/styles/        design tokens and component styles
 public/                   build output served by Express (gitignored)
 dist-gallery/             component gallery build for GitHub Pages (gitignored)

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MediaVideo } from '../../server/media-folder.js';
 import { ApiError } from './api.js';
 import { createPlayer, PEER_WAIT_MS, SLOW_WARN_MS } from './player.js';
 import { SAMPLE_HASH, sampleDetail, sampleSummary } from './sample-data.js';
@@ -17,6 +18,19 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const MEDIA_VIDEO: MediaVideo = {
+  id: '0123456789abcdef',
+  name: 'Holiday.mp4',
+  path: 'Holidays/Holiday.mp4',
+  length: 1000,
+  media: 'video',
+  sample: false,
+  episode: null,
+  title: 'Holiday',
+  subtitles: [{ id: 'fedcba9876543210', language: 'en' }],
+  roku: [],
+};
+
 // The player's clock, for the slow-download warning's delay.
 let clock = 0;
 
@@ -26,6 +40,10 @@ function setup() {
     getTorrent: vi.fn().mockResolvedValue(sampleDetail()),
     selectFile: vi.fn().mockResolvedValue(undefined),
     resumeTorrent: vi.fn().mockResolvedValue(undefined),
+    getMediaFolder: vi.fn().mockResolvedValue({
+      on: true,
+      videos: [MEDIA_VIDEO],
+    }),
   };
   const player = createPlayer({ api, now: () => clock });
   document.body.append(player.element);
@@ -38,6 +56,35 @@ const status = () =>
 const fire = (type: string) => video().dispatchEvent(new Event(type));
 
 describe('createPlayer', () => {
+  it('plays a media folder video from its own URLs (step 5.3)', async () => {
+    const { api, player } = setup();
+
+    await player.open({ mediaId: MEDIA_VIDEO.id });
+
+    expect(api.getTorrent).not.toHaveBeenCalled();
+    expect(api.selectFile).not.toHaveBeenCalled();
+    expect(video().getAttribute('src')).toBe(
+      `/api/media/files/${MEDIA_VIDEO.id}/stream`,
+    );
+    expect(video().querySelector('track')?.getAttribute('src')).toBe(
+      '/api/media/files/fedcba9876543210/subtitles.vtt',
+    );
+    expect(document.querySelector('h2')?.textContent).toBe('Holiday');
+    expect(
+      document.querySelector('.video-player__stats')?.textContent,
+    ).toContain('From your media folder');
+  });
+
+  it('says when a media folder video has gone', async () => {
+    const { player } = setup();
+
+    await player.open({ mediaId: 'ffffffffffffffff' });
+
+    expect(player.element.textContent).toContain(
+      'no longer in your media folder',
+    );
+  });
+
   it('plays the file from its stream URL with its subtitles', async () => {
     const { api, player } = setup();
 

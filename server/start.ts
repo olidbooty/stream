@@ -2,6 +2,7 @@ import { hostname } from 'node:os';
 import { createApp } from './app.js';
 import { type DeviceInfo, deviceName, deviceUuid } from './dlna.js';
 import { MdnsResponder, mdnsEnabled } from './mdns.js';
+import { mediaDirFrom, scanFolder } from './media-folder.js';
 import { lanAddresses, lanInterfaces } from './network.js';
 import { qrCode } from './qr-code.js';
 import { SavedTorrents } from './saved-torrents.js';
@@ -36,6 +37,17 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
   // Decision #36: settings changed on the page, over DISK_LIMIT_GB.
   const settings = new SettingsStore(config.downloadDir, defaultSettings());
   await settings.load();
+  // Step 5.3: the user's own videos, only ever read.
+  const mediaDir = await mediaDirFrom(
+    process.env.MEDIA_DIR,
+    config.downloadDir,
+  );
+  if (mediaDir) {
+    const found = await scanFolder(mediaDir);
+    console.log(
+      `media folder ${mediaDir}: ${found.length} video and subtitle file${found.length === 1 ? '' : 's'} (read only, rescanned every 30 seconds)`,
+    );
+  }
 
   const client = createTorrentClient({ ...config, webrtc });
 
@@ -92,6 +104,7 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     restore,
     dlna,
     settings,
+    mediaDir,
   });
   let ssdp: SsdpServer | undefined;
   let mdns: MdnsResponder | undefined;

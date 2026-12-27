@@ -57,6 +57,14 @@ export const HELP_SECTIONS: Section[] = [
     ],
   },
   {
+    heading: 'Your own videos',
+    items: [
+      'If the server was started with a media folder (MEDIA_DIR), its videos are listed under Media folder, below the torrents, each with Play.',
+      'They are on the TV too: in the playlist, and as a Media folder in VLC’s Local network list.',
+      'New files show up within a minute. The folder is only read: nothing in it is ever changed or deleted.',
+    ],
+  },
+  {
     heading: 'Settings',
     items: [
       'Settings, in the header, has the TV address, the switch for VLC’s Local network, and a disk limit. At the limit, downloads pause until you free space or raise it.',

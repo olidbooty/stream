@@ -85,6 +85,13 @@ export function formatAhead(seconds: number): string {
 
 // The line under the player: how the download behind it is doing and, once
 // the video has loaded, how many seconds are buffered ahead (step 3.5).
+// Step 5.3: a video of the media folder is already on the server's disk.
+export function mediaPlayerStats(ahead: number | null = null): string {
+  const parts = ['From your media folder'];
+  if (ahead !== null) parts.push(`${formatAhead(ahead)} buffered`);
+  return parts.join(' · ');
+}
+
 export function playerStats(
   torrent: Pick<
     TorrentSummary,

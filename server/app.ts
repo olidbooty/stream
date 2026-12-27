@@ -5,6 +5,7 @@ import { CodecProbe } from './codec-probe.js';
 import { DiskLimit } from './disk-limit.js';
 import { type DeviceInfo, dlnaRouter } from './dlna.js';
 import { leftoversRouter } from './leftovers.js';
+import { MediaFolder, mediaRouter } from './media-folder.js';
 import type { SavedTorrent, SavedTorrents } from './saved-torrents.js';
 import { activeDiskLimit, SettingsStore } from './settings.js';
 import { settingsRouter } from './settings-api.js';
@@ -35,6 +36,8 @@ export interface AppOptions {
   // Step 4.2c: ffprobe for the Roku marks. One is made unless a test passes
   // its own; without ffprobe installed it does nothing.
   probe?: CodecProbe;
+  // Step 5.3: a folder of the user's own videos (MEDIA_DIR), only ever read.
+  mediaDir?: string;
 }
 
 // Build the Express app without binding a port, so tests can drive it with supertest.
@@ -48,6 +51,7 @@ export function createApp({
   dlna,
   settings = new SettingsStore(downloadDir),
   probe = new CodecProbe(),
+  mediaDir,
 }: AppOptions): Express {
   const app = express();
 
@@ -76,12 +80,16 @@ export function createApp({
   );
   app.use(settingsRouter({ settings, disk }));
   app.use(leftoversRouter({ client, downloadDir }));
+  const media = mediaDir ? new MediaFolder(mediaDir, { probe }) : undefined;
+  app.use(mediaRouter(media));
 
   // Step 3.11: /tv.m3u for VLC on a TV, and /api/tv with its address.
   // Step 3.12: VLC's Browse > Local network lists each torrent as a folder,
   // while the DLNA setting is on.
   const dlnaOn = () => settings.get().dlnaOn;
-  app.use(tvRouter({ client, lanAddresses, dlnaName: dlna?.name, dlnaOn }));
+  app.use(
+    tvRouter({ client, lanAddresses, dlnaName: dlna?.name, dlnaOn, media }),
+  );
   if (dlna) {
     app.use(
       dlnaRouter({
@@ -90,6 +98,7 @@ export function createApp({
         enabled: dlnaOn,
         lanAddresses,
         probe,
+        media,
       }),
     );
   }

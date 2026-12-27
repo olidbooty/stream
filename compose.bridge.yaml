@@ -18,6 +18,8 @@ services:
       # Starts DLNA off; a DLNA switch saved under Settings still wins.
       DLNA: 0
       MDNS: 0
+      # Step 5.3: stream a folder of your own videos too (see volumes).
+      # MEDIA_DIR: /media
     ports:
       - '1234:1234'
       - '6881:6881/tcp'
@@ -25,6 +27,8 @@ services:
       - '6882:6882/udp'
     volumes:
       - downloads:/downloads
+      # Your videos, read-only: change the left side to their folder.
+      # - /path/to/your/videos:/media:ro
 
 volumes:
   downloads:

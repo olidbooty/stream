@@ -131,8 +131,20 @@ export function rokuIssues(
 ): string[] {
   const file = torrent.files[index];
   const path = file.done && torrent.path ? join(torrent.path, file.path) : null;
-  const streams = probe?.lookup(`${torrent.infoHash}/${index}`, path);
+  return rokuIssuesOf(`${torrent.infoHash}/${index}`, file.path, path, probe);
+}
+
+// The same for any video: `key` names it to the probe, `name` is its path for
+// the name checks and `path` where ffprobe reads it, or null while it is
+// incomplete. Step 5.3 uses it for the media folder.
+export function rokuIssuesOf(
+  key: string,
+  name: string,
+  path: string | null,
+  probe: CodecProbe | undefined,
+): string[] {
+  const streams = probe?.lookup(key, path);
   return streams
-    ? rokuIssuesFromStreams(file.path, streams)
-    : rokuIssuesFromName(file.path);
+    ? rokuIssuesFromStreams(name, streams)
+    : rokuIssuesFromName(name);
 }

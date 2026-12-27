@@ -3,6 +3,7 @@ import './styles/components.css';
 import { createApi } from './api.js';
 import { helpGuide, isHelpShortcut } from './help-guide.js';
 import { STATUS_MESSAGES, startLiveUpdates } from './live-updates.js';
+import { mediaList } from './media-list.js';
 import { createPlayer } from './player.js';
 import {
   isSettingsRoute,
@@ -44,6 +45,8 @@ const list = torrentList({
   onChanged: () => void refresh(),
 });
 
+// Step 5.3: the server's own media folder, under the torrents.
+const media = mediaList({ api });
 const player = createPlayer({ api });
 const form = torrentForm({ api, onAdded: () => void refresh() });
 const tv = tvPlaylist({ api, clipboard: navigator.clipboard });
@@ -86,6 +89,7 @@ app.append(
   banner.element,
   diskBanner.element,
   list.element,
+  media.element,
   settingsPage,
   player.element,
 );
@@ -100,6 +104,13 @@ function route(): void {
   listShown = !play && !settingsShown;
   form.hidden = !listShown;
   list.element.hidden = !listShown;
+  // Hidden too while the server has no media folder.
+  if (!listShown) media.element.hidden = true;
+  else {
+    void media.load().then(() => {
+      if (!listShown) media.element.hidden = true;
+    });
+  }
   diskBanner.element.hidden = !listShown || !diskBanner.element.textContent;
   settingsLink.hidden = !listShown;
   settingsPage.hidden = !settingsShown;

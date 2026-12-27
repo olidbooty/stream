@@ -1,4 +1,5 @@
 import type { LeftoversInfo } from '../../../server/leftovers.js';
+import type { MediaVideo } from '../../../server/media-folder.js';
 import type { SettingsInfo } from '../../../server/settings-api.js';
 import type { TorrentSummary } from '../../../server/torrents-api.js';
 import { ApiError } from '../api.js';
@@ -14,6 +15,7 @@ import {
   type PlaybackProblem,
   pictureMissingProblem,
 } from '../media-error.js';
+import { mediaList } from '../media-list.js';
 import { sampleDetail, sampleSummary } from '../sample-data.js';
 import { settingsPanel } from '../settings-panel.js';
 import { torrentForm } from '../torrent-form.js';
@@ -35,6 +37,46 @@ import {
 } from '../ui/video-player.js';
 
 // One component in one state, rendered from sample data with no server.
+// Step 5.3: a film with subtitles, an episode a Roku can't play, a sample.
+const MEDIA_VIDEOS: MediaVideo[] = [
+  {
+    id: '0123456789abcdef',
+    name: 'Holiday 2024.mp4',
+    path: 'Holiday 2024/Holiday 2024.mp4',
+    length: 1_400_000_000,
+    media: 'video',
+    sample: false,
+    episode: null,
+    title: 'Holiday 2024',
+    subtitles: [{ id: '1123456789abcdef', language: 'en' }],
+    roku: [],
+  },
+  {
+    id: '2123456789abcdef',
+    name: 'Show.S01E02.x265.mkv',
+    path: 'Show/Season 1/Show.S01E02.x265.mkv',
+    length: 350_000_000,
+    media: 'video-may-not-play',
+    sample: false,
+    episode: null,
+    title: 'Show S01E02',
+    subtitles: [],
+    roku: ['HEVC video'],
+  },
+  {
+    id: '3123456789abcdef',
+    name: 'Sample.mp4',
+    path: 'Holiday 2024/Sample.mp4',
+    length: 20_000_000,
+    media: 'video',
+    sample: true,
+    episode: null,
+    title: 'Sample',
+    subtitles: [],
+    roku: [],
+  },
+];
+
 export interface GalleryEntry {
   component: string;
   state: string;
@@ -341,6 +383,22 @@ export const entries: GalleryEntry[] = [
       });
     },
   },
+  ...(
+    [
+      ['videos with tags', MEDIA_VIDEOS],
+      ['empty folder', []],
+    ] as const
+  ).map(([state, videos]) => ({
+    component: 'Media list',
+    state,
+    render: () => {
+      const list = mediaList({
+        api: { getMediaFolder: () => Promise.reject(new Error('gallery')) },
+      });
+      list.show({ on: true, videos: [...videos] });
+      return list.element;
+    },
+  })),
   {
     component: 'Torrent row',
     state: 'downloading',

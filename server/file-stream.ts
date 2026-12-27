@@ -1,12 +1,30 @@
 import type { Request, Response } from 'express';
-import type { TorrentFile } from 'webtorrent';
+
+// What streamFile() reads: a torrent's file, or a file of the media folder
+// (step 5.3) opened with fs.createReadStream().
+export interface ByteSource {
+  on(event: 'data', listener: (chunk: Uint8Array) => void): unknown;
+  on(event: 'error', listener: (err: Error) => void): unknown;
+  on(event: 'close', listener: () => void): unknown;
+  pause(): unknown;
+  resume(): unknown;
+  destroy(): unknown;
+}
+
+export interface StreamableFile {
+  name: string;
+  type: string;
+  length: number;
+  // Inclusive byte range, as both WebTorrent and fs take it.
+  createReadStream(range?: { start: number; end: number }): ByteSource;
+}
 
 // Types a browser may render or play from our origin. Anything else in a
 // torrent, such as an .html or .svg file, is sent as a download, so it can't
 // run script on the page that controls the API.
 const INLINE_TYPE = /^(video|audio)\/|^text\/vtt$/;
 
-function contentType(file: Pick<TorrentFile, 'type'>): string {
+function contentType(file: Pick<StreamableFile, 'type'>): string {
   return INLINE_TYPE.test(file.type) ? file.type : 'application/octet-stream';
 }
 
@@ -16,7 +34,7 @@ function contentType(file: Pick<TorrentFile, 'type'>): string {
 export function streamFile(
   req: Request,
   res: Response,
-  file: TorrentFile,
+  file: StreamableFile,
 ): void {
   const type = contentType(file);
   res.set({
@@ -64,11 +82,7 @@ export function streamFile(
 // doesn't destroy WebTorrent's streamx streams when the response closes, and
 // a stream left running keeps its pieces prioritised. Every seek in a <video>
 // aborts one request and starts another.
-function sendStream(
-  source: ReturnType<TorrentFile['createReadStream']>,
-  res: Response,
-  length: number,
-): void {
+function sendStream(source: ByteSource, res: Response, length: number): void {
   let left = length;
 
   res.on('close', () => source.destroy());
@@ -88,7 +102,7 @@ function sendStream(
     }
   });
   source.on('error', (err) => {
-    console.error('torrent file stream error:', err);
+    console.error('file stream error:', err);
   });
   // The stream ended or was destroyed short of the range: the torrent was
   // removed, or reading the store failed. Drop the connection so the browser

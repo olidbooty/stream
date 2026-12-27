@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import type { TorrentFile } from 'webtorrent';
+import type { StreamableFile } from './file-stream.js';
 
 // Decision #20: subtitles reach the <video> as WebVTT. A .vtt file is served
 // as is; a .srt file is converted. Both are decoded as UTF-8, falling back to
@@ -81,7 +81,10 @@ export function toVtt(name: string, bytes: Uint8Array): string {
 // Reads the whole file (WebTorrent fetches its pieces first) and sends it as
 // WebVTT. If the browser gives up, the read stream is destroyed so its pieces
 // stop being prioritised.
-export function serveSubtitle(res: Response, file: TorrentFile): void {
+export function serveSubtitle(
+  res: Response,
+  file: Pick<StreamableFile, 'name' | 'length' | 'createReadStream'>,
+): void {
   if (file.length > MAX_SUBTITLE_BYTES) {
     res.status(413).json({
       error: `Subtitle files over ${MAX_SUBTITLE_BYTES} bytes aren't served`,

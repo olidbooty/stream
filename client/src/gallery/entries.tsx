@@ -26,7 +26,13 @@ import { Button } from '../ui/button.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
 import { Field } from '../ui/field.js';
 import { FileList } from '../ui/file-list.js';
-import { type ControlsState, PlayerControls } from '../ui/player-controls.js';
+import {
+  type ControlsState,
+  PlayerControls,
+  RATES,
+  rateLabel,
+} from '../ui/player-controls.js';
+import { PlayerMenu } from '../ui/player-menu.js';
 import { ProgressBar } from '../ui/progress-bar.js';
 import { StateBadge } from '../ui/state-badge.js';
 import { StatusBanner } from '../ui/status-banner.js';
@@ -230,6 +236,9 @@ function controls(state: Partial<ControlsState>): ComponentChild {
         canFullscreen
         tracks={['English', 'German']}
         track={-1}
+        rate={1}
+        pip={false}
+        canPip
         {...state}
         onPlayPause={none}
         onSeek={none}
@@ -237,6 +246,8 @@ function controls(state: Partial<ControlsState>): ComponentChild {
         onMute={none}
         onFullscreen={none}
         onTrack={none}
+        onRate={none}
+        onPip={none}
       />
     </div>
   );
@@ -612,6 +623,57 @@ export const entries: GalleryEntry[] = [
         muted: true,
         fullscreen: true,
       }),
+  },
+  {
+    component: 'Player controls',
+    state: 'subtitles menu open',
+    render: () => (
+      <div class="video-player__stage gallery__video gallery__video--menu">
+        <div class="player-controls">
+          <div class="player-controls__row">
+            <span class="player-controls__spacer" />
+            <PlayerMenu
+              label="Subtitles"
+              value="0"
+              items={[
+                { value: '-1', label: 'Off' },
+                { value: '0', label: 'English' },
+                { value: '1', label: 'German' },
+              ]}
+              onSelect={() => {}}
+              initiallyOpen
+            >
+              Subtitles
+            </PlayerMenu>
+          </div>
+        </div>
+      </div>
+    ),
+  },
+  {
+    component: 'Player controls',
+    state: 'speed menu open',
+    render: () => (
+      <div class="video-player__stage gallery__video gallery__video--menu">
+        <div class="player-controls">
+          <div class="player-controls__row">
+            <span class="player-controls__spacer" />
+            <PlayerMenu
+              label="Speed"
+              value="1.5"
+              items={RATES.map((rate) => ({
+                value: String(rate),
+                label: rateLabel(rate),
+              }))}
+              onSelect={() => {}}
+              initiallyOpen
+            >
+              1.5×
+            </PlayerMenu>
+          </div>
+        </div>
+      </div>
+    ),
   },
   {
     component: 'Player controls',

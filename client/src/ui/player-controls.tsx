@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { formatClock } from '../format.js';
-import { useUniqueId } from './dom.js';
+import { PlayerMenu } from './player-menu.js';
 
 // Where the video is, as the controls show it (step 3.6). Plain data, so
 // the gallery can show any state without a video playing.
@@ -19,6 +19,11 @@ export interface ControlsState {
   // The subtitle tracks' labels, in order, and the one showing (-1: off).
   tracks: string[];
   track: number;
+  // Step 3.7: playback speed, and picture-in-picture where the browser has
+  // it.
+  rate: number;
+  pip: boolean;
+  canPip: boolean;
 }
 
 export interface ControlsActions {
@@ -28,6 +33,8 @@ export interface ControlsActions {
   onMute(): void;
   onFullscreen(): void;
   onTrack(index: number): void;
+  onRate(rate: number): void;
+  onPip(): void;
 }
 
 export type PlayerControlsProps = ControlsState & ControlsActions;
@@ -37,6 +44,12 @@ export type PlayerControlsProps = ControlsState & ControlsActions;
 export const SEEK_STEP = 5;
 export const SEEK_PAGE = 10;
 export const VOLUME_STEP = 0.05;
+// The speed menu, as the native controls offer it.
+export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+export function rateLabel(rate: number): string {
+  return rate === 1 ? 'Normal' : `${rate}×`;
+}
 
 // 24 px line icons; the button's aria-label is its name.
 function Icon({ children }: { children: ComponentChildren }) {
@@ -61,13 +74,25 @@ const SOUND = <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />;
 const MUTED = <path d="M16 9.5l5 5M21 9.5l-5 5" />;
 const ENTER_FULL = <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />;
 const EXIT_FULL = <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />;
+const CAPTIONS = (
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M10 10.5a2 2 0 1 0 0 3M16.5 10.5a2 2 0 1 0 0 3" />
+  </>
+);
+const PIP = (
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <rect class="player-controls__fill" x="12" y="12" width="7" height="5" />
+  </>
+);
 
 export function seekLabel(currentTime: number, duration: number): string {
   return `${formatClock(currentTime)} of ${formatClock(duration)}`;
 }
 
-// The bar over the bottom of the video: play, seek, time, volume, subtitles
-// and full screen. Native ranges and buttons, so keyboards, screen readers
+// The bar over the bottom of the video: play, seek, time, volume, subtitles,
+// speed, picture-in-picture and full screen. Native ranges and buttons, so keyboards, screen readers
 // and touch work as they do everywhere else (Decision #31).
 export function PlayerControls({
   playing,
@@ -79,14 +104,18 @@ export function PlayerControls({
   canFullscreen,
   tracks,
   track,
+  rate,
+  pip,
+  canPip,
   onPlayPause,
   onSeek,
   onVolume,
   onMute,
   onFullscreen,
   onTrack,
+  onRate,
+  onPip,
 }: PlayerControlsProps) {
-  const subtitlesId = useUniqueId('subtitles');
   const seekable = Number.isFinite(duration) && duration > 0;
   const silent = muted || volume === 0;
   return (
@@ -149,25 +178,46 @@ export function PlayerControls({
         </span>
         <span class="player-controls__spacer" />
         {tracks.length > 0 && (
-          <>
-            <label class="visually-hidden" for={subtitlesId}>
-              Subtitles
-            </label>
-            <select
-              id={subtitlesId}
-              class="player-controls__select"
-              value={String(track)}
-              onChange={(event) => onTrack(Number(event.currentTarget.value))}
+          <PlayerMenu
+            label="Subtitles"
+            value={String(track)}
+            items={[
+              { value: '-1', label: 'Off' },
+              ...tracks.map((label, index) => ({
+                value: String(index),
+                label,
+              })),
+            ]}
+            onSelect={(value) => onTrack(Number(value))}
+          >
+            <span
+              class="player-controls__badge"
+              data-on={track >= 0 || undefined}
             >
-              <option value="-1">Subtitles off</option>
-              {tracks.map((label, index) => (
-                // Labels can repeat (two English files), the order can't.
-                <option key={index} value={String(index)}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </>
+              <Icon>{CAPTIONS}</Icon>
+            </span>
+          </PlayerMenu>
+        )}
+        <PlayerMenu
+          label="Speed"
+          value={String(rate)}
+          items={RATES.map((each) => ({
+            value: String(each),
+            label: rateLabel(each),
+          }))}
+          onSelect={(value) => onRate(Number(value))}
+        >
+          <span class="player-controls__rate">{`${rate}×`}</span>
+        </PlayerMenu>
+        {canPip && (
+          <button
+            type="button"
+            class="player-controls__button"
+            aria-label={pip ? 'Exit picture-in-picture' : 'Picture-in-picture'}
+            onClick={onPip}
+          >
+            <Icon>{PIP}</Icon>
+          </button>
         )}
         {canFullscreen && (
           <button

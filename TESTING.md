@@ -322,8 +322,9 @@ only be checked with the real client and real devices. Check them by hand:
    check the range requests.
    For the player controls (step 3.6), check with the mouse, the keyboard
    alone (Tab to each control; Space, K, the arrows, J, L, M, F, C, Home,
-   End and the number keys) and on a phone: subtitles turn on from the
-   select, full screen keeps the countdown in view and the next episode, and
+   End, the number keys, > and <) and on a phone: subtitles turn on from
+   the menu and stay on for the next episode, the speed menu works,
+   picture-in-picture opens, media keys play and pause, full screen keeps the countdown in view and the next episode, and
    "Use the browser's controls" brings back the native ones after a reload.
 6. Restart the server with Ctrl+C and `npm start` while a torrent is part
    downloaded. It should come back with the same progress, selected files

@@ -142,7 +142,7 @@ export function VideoPlayer({
     [videoRef],
   );
   const target = fullscreenTarget ?? (() => section.current);
-  const controls = useVideoControls(video, target, !nativeControls);
+  const controls = useVideoControls(video, target, !nativeControls, title);
   const custom = !nativeControls;
   return (
     <section

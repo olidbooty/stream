@@ -729,18 +729,18 @@ so step 3.9 can draw the downloaded pieces on the seek bar.
 - **What they are.** `PlayerControls` (`client/src/ui/player-controls.tsx`)
   is plain data in, elements out: a Play/Pause button, a Mute button, a seek
   `<input type=range>` (`step=any`, its `aria-valuetext` "1:05 of 45:00"), a
-  volume range, the time, a subtitles `<select>` (Off and each track) and a
-  Full screen button. Native buttons and ranges, so keyboards, screen
+  volume range, the time, the subtitles and speed menus, picture-in-picture
+  and a Full screen button. Native buttons and ranges, so keyboards, screen
   readers and touch work as they do on any page. `useVideoControls()`
   (`client/src/ui/use-video-controls.ts`) reads the `<video>`'s events into
   that data and does what the buttons ask. A click on the video plays or
   pauses it; a double click goes full screen.
 - **Keyboard.** While the player shows, page-wide: Space or K plays and
   pauses, Left/Right seek 5 s, J/L 10 s, Up/Down change the volume, M mutes,
-  F goes full screen, C cycles the subtitles, Home/End and 0 to 9 jump to the
+  F goes full screen, C cycles the subtitles, `>`/`<` change the speed, Home/End and 0 to 9 jump to the
   start, end or a tenth of the way. On the seek bar the arrows seek 5 s and
   Page Up/Down 10 s; the volume bar keeps its own arrows. Keys are left alone
-  in text fields, selects and dialogs (the Help guide), and Space and Enter
+  in text fields, selects, dialogs (the Help guide) and the open menus, and Space and Enter
   on a focused button or link press it.
 - **Hiding.** While the video plays, the controls fade 3 s after the pointer
   last moved over it, along with the pointer, and come back on a move, a key
@@ -755,8 +755,21 @@ so step 3.9 can draw the downloaded pieces on the seek bar.
   back the native ones (and turns our keyboard shortcuts off); the choice is
   kept in `localStorage` (`stream.nativeControls`). It stays until step
   3.10's parity check passes.
-- **Left for later.** A subtitles menu, speed, picture-in-picture and the
-  Media Session are 3.7; the pieces map on the seek bar is 3.9.
+- **Menus** (step 3.7, `client/src/ui/player-menu.tsx`): Subtitles (Off and
+  each track) and Speed (0.5x to 2x) are menu buttons in the WAI-ARIA
+  pattern: the menu opens on the checked item, Up/Down, Home and End move,
+  Enter or Space picks, Escape closes and focus goes back to the button. The
+  subtitles picked are remembered by label for the rest of the page's life,
+  so the next episode shows the same language. `>` and `<` step the speed.
+  Cues still render natively without the `controls` attribute.
+- **Picture-in-picture** has a button only where
+  `document.pictureInPictureEnabled` (not Firefox, which has its own
+  overlay toggle).
+- **Media Session** (3.7): the title, play, pause, seek forward and back and
+  seek-to go to `navigator.mediaSession`, with the position, so media keys,
+  headsets and a phone's lock screen control the video. Cleared when the
+  player closes.
+- **Left for later.** The pieces map on the seek bar is 3.9.
 
 ### Watching on a TV
 

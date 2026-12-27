@@ -735,6 +735,11 @@ so step 3.9 can draw the downloaded pieces on the seek bar.
   (`client/src/ui/use-video-controls.ts`) reads the `<video>`'s events into
   that data and does what the buttons ask. A click on the video plays or
   pauses it; a double click goes full screen.
+- **Narrow screens.** The time sits above the seek bar. On a touch screen
+  (`pointer: coarse`) the volume bar is left out, since the device's buttons
+  set the volume, as with the native controls there. The buttons shrink to
+  three quarters of their size before anything leaves the video, so all of
+  them fit across a phone held upright.
 - **Keyboard.** While the player shows, page-wide: Space or K plays and
   pauses, Left/Right seek 5 s, J/L 10 s, Up/Down change the volume, M mutes,
   F goes full screen, C cycles the subtitles, `>`/`<` change the speed, Home/End and 0 to 9 jump to the

@@ -24,6 +24,7 @@ import {
   type MediaSelection,
   matchSubtitles,
   mediaKind,
+  nextEpisode,
   type SubtitleMatch,
   selectMedia,
 } from './media.js';
@@ -132,6 +133,9 @@ export interface TorrentFileInfo extends FileMedia {
   // Step 4.2c: for a video, why a Roku probably can't play it, such as
   // "HEVC video"; empty when it should play there, and for anything else.
   roku: string[];
+  // Step 3.15: for a video, the index of the episode the player offers when
+  // it ends (nextEpisode(), the one step 3.13 downloads ahead); otherwise null.
+  next: number | null;
 }
 
 // One torrent with its files. files and videos are null while the metadata
@@ -232,6 +236,7 @@ function describe(torrent: Torrent, tracking: Tracking): TorrentDetail {
       roku: isVideoFile(file.name)
         ? rokuIssues(torrent, file.index, tracking.probe)
         : [],
+      next: videos.includes(file.index) ? nextEpisode(files, file.index) : null,
     })),
     videos,
   };

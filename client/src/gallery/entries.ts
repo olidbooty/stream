@@ -50,6 +50,7 @@ const MEDIA_VIDEOS: MediaVideo[] = [
     title: 'Holiday 2024',
     subtitles: [{ id: '1123456789abcdef', language: 'en' }],
     roku: [],
+    next: null,
   },
   {
     id: '2123456789abcdef',
@@ -62,6 +63,7 @@ const MEDIA_VIDEOS: MediaVideo[] = [
     title: 'Show S01E02',
     subtitles: [],
     roku: ['HEVC video'],
+    next: null,
   },
   {
     id: '3123456789abcdef',
@@ -74,6 +76,7 @@ const MEDIA_VIDEOS: MediaVideo[] = [
     title: 'Sample',
     subtitles: [],
     roku: [],
+    next: null,
   },
 ];
 
@@ -484,6 +487,26 @@ export const entries: GalleryEntry[] = [
     component: 'Video player',
     state: 'no data arriving',
     render: () => bufferPlayer(3, 0),
+  },
+  {
+    component: 'Video player',
+    state: 'next episode countdown',
+    render: () => {
+      const p = videoPlayer({
+        title: 'Show S01E01 - Pilot',
+        tracks: [],
+        backHref: '#',
+      });
+      p.setUpNext({
+        title: 'Show S01E02 - Paper',
+        href: '#',
+        seconds: 8,
+        onPlay: () => {},
+        onCancel: () => {},
+      });
+      p.setStats(playerStats(sampleSummary()));
+      return p.element;
+    },
   },
   {
     component: 'Video player',

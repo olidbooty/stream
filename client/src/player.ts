@@ -21,7 +21,7 @@ import {
   type PlaybackProblem,
   pictureMissingProblem,
 } from './media-error.js';
-import type { PlayRoute } from './player-route.js';
+import { mediaPlayHref, type PlayRoute, playHref } from './player-route.js';
 import { linkButton } from './ui/button.js';
 import { el } from './ui/dom.js';
 import { type VideoPlayer, videoPlayer } from './ui/video-player.js';
@@ -32,6 +32,14 @@ export const PEER_WAIT_MS = 5000;
 // How long the download has to stay too slow before the player warns, so a
 // download still ramping up when playback starts doesn't flash a warning.
 export const SLOW_WARN_MS = 3000;
+// Step 3.15: how long the "Next: ..." countdown runs once a video ends.
+export const UP_NEXT_SECONDS = 10;
+
+// The episode to offer when a video ends.
+interface NextVideo {
+  title: string;
+  href: string;
+}
 
 export interface PlayerOptions {
   api: Pick<
@@ -45,6 +53,8 @@ export interface PlayerOptions {
   clearTimeout?: (handle: unknown) => void;
   // Milliseconds, for SLOW_WARN_MS; injected so tests can drive it.
   now?: () => number;
+  // Goes to a player address when the countdown ends; injected for tests.
+  navigate?: (href: string) => void;
 }
 
 export interface Player {
@@ -92,6 +102,9 @@ export function createPlayer({
   clearTimeout: stopTimer = (handle) =>
     globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
   now = () => Date.now(),
+  navigate = (href) => {
+    globalThis.location.hash = href;
+  },
 }: PlayerOptions): Player {
   const element = el('div', { className: 'player' });
   let current: {
@@ -103,6 +116,10 @@ export function createPlayer({
   // Bumped on every open and close, so a slow fetch for a route the user has
   // already left doesn't show up afterwards.
   let generation = 0;
+  // The address the countdown (or its Play now) went to, so the video that
+  // opens there starts by itself: the page has been clicked, so the browser
+  // allows it.
+  let autoplayHref: string | null = null;
 
   function note(text: string): void {
     element.replaceChildren(
@@ -134,6 +151,7 @@ export function createPlayer({
       torrent: TorrentSummary,
       ahead: number | null,
     ) => string = playerStats,
+    next: NextVideo | null = null,
   ): { refresh(torrent: TorrentSummary): void; cleanup(): void } {
     const { video } = player;
     const fileName = file.name;
@@ -169,6 +187,36 @@ export function createPlayer({
     const clearTimer = () => {
       if (timer !== null) stopTimer(timer);
       timer = null;
+    };
+    // Step 3.15: once the video ends, the next episode starts after a
+    // countdown, unless it is cancelled or the video is played again.
+    let countdown: unknown = null;
+    const stopCountdown = () => {
+      if (countdown !== null) stopTimer(countdown);
+      countdown = null;
+      player.setUpNext(null);
+    };
+    const playNext = (target: NextVideo) => {
+      autoplayHref = target.href;
+    };
+    const tick = (target: NextVideo, seconds: number) => {
+      if (seconds <= 0) {
+        countdown = null;
+        playNext(target);
+        navigate(target.href);
+        return;
+      }
+      player.setUpNext({
+        ...target,
+        seconds,
+        onPlay: () => {
+          if (countdown !== null) stopTimer(countdown);
+          countdown = null;
+          playNext(target);
+        },
+        onCancel: stopCountdown,
+      });
+      countdown = startTimer(() => tick(target, seconds - 1), 1000);
     };
     const peersSlow = () => player.setStatus('Waiting for data from peers…');
     const refreshHealth = () => {
@@ -242,6 +290,14 @@ export function createPlayer({
         judging = true;
         refreshHealth();
       },
+      ended: () => {
+        if (next && countdown === null) tick(next, UP_NEXT_SECONDS);
+      },
+      // Seeking back or pressing Play again means staying on this video.
+      play: stopCountdown,
+      seeking: () => {
+        if (!video.ended) stopCountdown();
+      },
       // The buffer grows (progress) and drains (timeupdate) between the
       // event stream's once-a-second updates.
       progress: refreshHealth,
@@ -265,6 +321,8 @@ export function createPlayer({
     refreshHealth();
     const cleanup = () => {
       clearTimer();
+      if (countdown !== null) stopTimer(countdown);
+      countdown = null;
       for (const [type, handler] of Object.entries(handlers)) {
         video.removeEventListener(type, handler);
       }
@@ -284,11 +342,11 @@ export function createPlayer({
     };
   }
 
-  function show(detail: TorrentDetail, index: number): void {
+  function show(detail: TorrentDetail, index: number): VideoPlayer | null {
     const file = detail.files?.find((each) => each.index === index);
     if (!file || !isVideo(file.media)) {
       note('That file is not a video in this torrent.');
-      return;
+      return null;
     }
     const player = videoPlayer({
       title: file.episode?.title ?? file.name,
@@ -301,10 +359,21 @@ export function createPlayer({
       backHref,
     });
     element.replaceChildren(player.element);
-    current = { infoHash: detail.infoHash, ...wire(player, file, detail) };
+    const after = detail.files?.find((each) => each.index === file.next);
+    const next = after
+      ? {
+          title: after.episode?.title ?? after.name,
+          href: playHref(detail.infoHash, after.index),
+        }
+      : null;
+    current = {
+      infoHash: detail.infoHash,
+      ...wire(player, file, detail, playerStats, next),
+    };
+    return player;
   }
 
-  function showMedia(video: MediaVideo): void {
+  function showMedia(video: MediaVideo, videos: MediaVideo[]): VideoPlayer {
     const player = videoPlayer({
       title: video.title,
       src: mediaStreamUrl(video.id),
@@ -316,19 +385,35 @@ export function createPlayer({
       backHref,
     });
     element.replaceChildren(player.element);
+    const after = videos.find((each) => each.id === video.next);
     // No info hash, so the torrent list never updates it.
     current = {
       infoHash: '',
-      ...wire(player, video, ON_DISK, (_torrent, ahead) =>
-        mediaPlayerStats(ahead),
+      ...wire(
+        player,
+        video,
+        ON_DISK,
+        (_torrent, ahead) => mediaPlayerStats(ahead),
+        after ? { title: after.title, href: mediaPlayHref(after.id) } : null,
       ),
     };
+    return player;
   }
 
-  async function openMedia(mediaId: string, mine: number): Promise<void> {
+  // Starts a video the countdown went to.
+  function autoplay(player: VideoPlayer | null, autoplaying: boolean): void {
+    if (player && autoplaying) player.video.play()?.catch(() => {});
+  }
+
+  async function openMedia(
+    mediaId: string,
+    mine: number,
+    autoplaying: boolean,
+  ): Promise<void> {
     let video: MediaVideo | undefined;
+    let videos: MediaVideo[] = [];
     try {
-      const { videos } = await api.getMediaFolder();
+      ({ videos } = await api.getMediaFolder());
       video = videos.find((each) => each.id === mediaId);
     } catch (err) {
       if (mine === generation) note(`Couldn't open it: ${errorMessage(err)}`);
@@ -336,7 +421,7 @@ export function createPlayer({
     }
     if (mine !== generation) return;
     if (!video) note('That video is no longer in your media folder.');
-    else showMedia(video);
+    else autoplay(showMedia(video, videos), autoplaying);
   }
 
   return {
@@ -344,8 +429,16 @@ export function createPlayer({
     async open(route) {
       release();
       const mine = ++generation;
+      const href =
+        'mediaId' in route
+          ? mediaPlayHref(route.mediaId)
+          : playHref(route.infoHash, route.index);
+      const autoplaying = autoplayHref === href;
+      autoplayHref = null;
       note('Loading…');
-      if ('mediaId' in route) return openMedia(route.mediaId, mine);
+      if ('mediaId' in route) {
+        return openMedia(route.mediaId, mine, autoplaying);
+      }
       let detail: TorrentDetail;
       try {
         detail = await api.getTorrent(route.infoHash);
@@ -374,7 +467,7 @@ export function createPlayer({
       if (file && isVideo(file.media) && detail.state === 'paused') {
         api.resumeTorrent(detail.infoHash).catch(() => {});
       }
-      show(detail, route.index);
+      autoplay(show(detail, route.index), autoplaying);
     },
     close() {
       generation += 1;

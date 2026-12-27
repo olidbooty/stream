@@ -11,6 +11,7 @@ import {
   type MediaKind,
   matchSubtitles,
   mediaKind,
+  nextEpisode,
   selectMedia,
 } from './media.js';
 import { serveSubtitle } from './subtitles.js';
@@ -65,6 +66,9 @@ export interface MediaVideo extends ScannedFile {
   subtitles: MediaSubtitle[];
   // Step 4.2c: why a Roku probably can't play it.
   roku: string[];
+  // Step 3.15: the id of the episode the player offers when this one ends,
+  // found the way a torrent's is (nextEpisode()); null when there is none.
+  next: string | null;
 }
 
 export interface MediaFolderInfo {
@@ -123,6 +127,14 @@ export async function scanFolder(
   return found;
 }
 
+function nextId(
+  inputs: readonly (MediaFileInput & ScannedFile)[],
+  index: number,
+): string | null {
+  const next = nextEpisode(inputs, index);
+  return next === null ? null : inputs[next].id;
+}
+
 // Each top-level folder is treated like one torrent (a film with its
 // subtitles, or a show's seasons), and the loose files at the top as one
 // more: selectMedia() orders its videos and spots samples, and subtitles
@@ -158,6 +170,7 @@ export function listVideos(files: readonly ScannedFile[]): MediaVideo[] {
           language: match.language,
         })),
         roku: [],
+        next: nextId(inputs, index),
       };
     });
   });

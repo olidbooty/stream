@@ -13,6 +13,7 @@ const VIDEO: MediaVideo = {
   title: 'Show S01E02',
   subtitles: [{ id: 'fedcba9876543210', language: 'en' }],
   roku: ['HEVC video'],
+  next: null,
 };
 
 afterEach(() => {

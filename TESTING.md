@@ -108,7 +108,7 @@ jsdom lacks three browser APIs the page uses:
 - **Media playback.** jsdom's `<video>` never loads or plays, and `load()` and
   `pause()` only log "not implemented". `client/src/player.test.ts` stubs
   them (and `play()`) on `HTMLMediaElement.prototype`, dispatches `waiting`,
-  `stalled`, `canplay`, `loadedmetadata` and `error` itself, and defines
+  `stalled`, `canplay`, `loadedmetadata`, `ended` and `error` itself, and defines
   `video.error` for the error code. jsdom's `videoWidth` is always 0, which
   looks like a picture the browser can't decode, so tests that need a picture
   define it. jsdom's `readyState` is 0 and `buffered` is empty, so the buffer

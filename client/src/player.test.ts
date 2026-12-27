@@ -5,6 +5,7 @@ import {
   createPlayer,
   NATIVE_CONTROLS_KEY,
   PEER_WAIT_MS,
+  PIECES_POLL_MS,
   SLOW_WARN_MS,
   UP_NEXT_SECONDS,
 } from './player.js';
@@ -38,6 +39,9 @@ const MEDIA_VIDEO: MediaVideo = {
   next: null,
 };
 
+// A file that is all on disk, so the pieces map (step 3.9) asks once.
+const DONE_PIECES = { length: 1000, done: true, segments: [1] };
+
 // The player's clock, for the slow-download warning's delay.
 let clock = 0;
 
@@ -47,6 +51,7 @@ function setup() {
     getTorrent: vi.fn().mockResolvedValue(sampleDetail()),
     selectFile: vi.fn().mockResolvedValue(undefined),
     resumeTorrent: vi.fn().mockResolvedValue(undefined),
+    getPieces: vi.fn().mockResolvedValue(DONE_PIECES),
     getMediaFolder: vi.fn().mockResolvedValue({
       on: true,
       videos: [MEDIA_VIDEO],
@@ -510,6 +515,97 @@ describe('createPlayer', () => {
     );
   });
 
+  // Step 3.9: the seek bar's map of the parts on disk.
+  describe('pieces map', () => {
+    const seek = () =>
+      document.querySelector('[aria-label="Seek"]') as HTMLInputElement;
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    function polling(answers: { done: boolean; segments: number[] }[]) {
+      const timers: { callback: () => void; ms: number }[] = [];
+      const getPieces = vi.fn();
+      for (const answer of answers) {
+        getPieces.mockResolvedValueOnce({ length: 1000, ...answer });
+      }
+      const api = {
+        getTorrent: vi.fn().mockResolvedValue(sampleDetail()),
+        selectFile: vi.fn().mockResolvedValue(undefined),
+        resumeTorrent: vi.fn().mockResolvedValue(undefined),
+        getMediaFolder: vi.fn().mockResolvedValue({
+          on: true,
+          videos: [MEDIA_VIDEO],
+        }),
+        getPieces,
+      };
+      const player = createPlayer({
+        api,
+        setTimeout: (callback, ms) => {
+          const timer = { callback, ms };
+          timers.push(timer);
+          return timer;
+        },
+        clearTimeout: (handle) => {
+          const at = timers.indexOf(handle as (typeof timers)[number]);
+          if (at >= 0) timers.splice(at, 1);
+        },
+      });
+      document.body.append(player.element);
+      // Runs the next pieces poll, leaving the other timers.
+      const tick = async () => {
+        const at = timers.findIndex((timer) => timer.ms === PIECES_POLL_MS);
+        expect(at).toBeGreaterThanOrEqual(0);
+        const [timer] = timers.splice(at, 1);
+        timer.callback();
+        await flush();
+      };
+      const pending = () =>
+        timers.filter((timer) => timer.ms === PIECES_POLL_MS).length;
+      return { api, player, tick, pending };
+    }
+
+    it('asks every 2 s until all of the file is on disk', async () => {
+      const { api, player, tick, pending } = polling([
+        { done: false, segments: [1, 0, 0, 0] },
+        { done: true, segments: [1, 1, 1, 1] },
+      ]);
+      await player.open({ infoHash: SAMPLE_HASH, index: 1 });
+      await flush();
+      expect(api.getPieces).toHaveBeenCalledWith(SAMPLE_HASH, 1);
+      expect(seek().classList).toContain('player-controls__seek--map');
+      const describedBy = seek().getAttribute('aria-describedby');
+      const text = () =>
+        document.getElementById(describedBy ?? '')?.textContent;
+      expect(text()).toBe('Downloaded: 25%');
+      expect(pending()).toBe(1);
+      await tick();
+      expect(text()).toBe('Downloaded: all of it');
+      expect(api.getPieces).toHaveBeenCalledTimes(2);
+      expect(pending()).toBe(0);
+    });
+
+    it('stops asking when the player closes', async () => {
+      const { api, player, pending } = polling([
+        { done: false, segments: [0] },
+      ]);
+      await player.open({ infoHash: SAMPLE_HASH, index: 1 });
+      await flush();
+      expect(pending()).toBe(1);
+      player.close();
+      expect(pending()).toBe(0);
+      expect(api.getPieces).toHaveBeenCalledOnce();
+    });
+
+    it('shows a media folder video as all there, without asking', async () => {
+      const { api, player } = polling([]);
+      await player.open({ mediaId: MEDIA_VIDEO.id });
+      const describedBy = seek().getAttribute('aria-describedby');
+      expect(document.getElementById(describedBy ?? '')?.textContent).toBe(
+        'Downloaded: all of it',
+      );
+      expect(api.getPieces).not.toHaveBeenCalled();
+    });
+  });
+
   // Step 3.6: the way back to the browser's controls, until step 3.10.
   it('remembers the choice of the browser’s controls', async () => {
     const saved = new Map<string, string>();
@@ -521,6 +617,7 @@ describe('createPlayer', () => {
       getTorrent: vi.fn().mockResolvedValue(sampleDetail()),
       selectFile: vi.fn().mockResolvedValue(undefined),
       resumeTorrent: vi.fn().mockResolvedValue(undefined),
+      getPieces: vi.fn().mockResolvedValue(DONE_PIECES),
       getMediaFolder: vi.fn(),
     };
     const first = createPlayer({ api, storage });
@@ -589,6 +686,7 @@ describe('createPlayer', () => {
         getTorrent: vi.fn().mockResolvedValue(detail),
         selectFile: vi.fn().mockResolvedValue(undefined),
         resumeTorrent: vi.fn().mockResolvedValue(undefined),
+        getPieces: vi.fn().mockResolvedValue(DONE_PIECES),
         getMediaFolder: vi.fn(),
       };
       const player = createPlayer({ api, navigate });
@@ -699,6 +797,7 @@ describe('createPlayer', () => {
         getTorrent: vi.fn(),
         selectFile: vi.fn(),
         resumeTorrent: vi.fn(),
+        getPieces: vi.fn().mockResolvedValue(DONE_PIECES),
         getMediaFolder: vi.fn().mockResolvedValue({
           on: true,
           videos: [{ ...MEDIA_VIDEO, next: second.id }, second],

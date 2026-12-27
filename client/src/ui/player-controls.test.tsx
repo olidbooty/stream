@@ -37,6 +37,7 @@ const STATE: ControlsState = {
   rate: 1,
   pip: false,
   canPip: true,
+  buffered: [],
 };
 
 const actions = () => ({

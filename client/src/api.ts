@@ -1,3 +1,4 @@
+import type { FilePieces } from '../../server/file-pieces.js';
 import type { LeftoversInfo } from '../../server/leftovers.js';
 import type { MediaFolderInfo } from '../../server/media-folder.js';
 import type { Settings } from '../../server/settings.js';
@@ -27,6 +28,8 @@ export interface Api {
   // Sent as the raw body; the server takes no multipart (Decision #14).
   addTorrentFile(file: Blob): Promise<TorrentSummary>;
   removeTorrent(infoHash: string): Promise<void>;
+  // Which parts of a file are on disk (step 3.8), for the seek bar (3.9).
+  getPieces(infoHash: string, index: number): Promise<FilePieces>;
   // Starts downloading another video and its subtitles (Decision #18).
   selectFile(infoHash: string, index: number): Promise<void>;
   // Stops and restarts a torrent's transfers, keeping its data.
@@ -107,6 +110,11 @@ export function createApi(
     },
     async getTorrent(infoHash) {
       return (await request(`/${encodeURIComponent(infoHash)}`)).json();
+    },
+    async getPieces(infoHash, index) {
+      return (
+        await request(`/${encodeURIComponent(infoHash)}/files/${index}/pieces`)
+      ).json();
     },
     async addMagnet(magnet) {
       const res = await request('', {

@@ -76,6 +76,9 @@
   --color-controls-scrim: rgb(0 0 0 / 0.72);
   --color-controls-track: rgb(255 255 255 / 0.35);
   --color-controls-fill: #7b9cff;
+  /* Step 3.9: the seek bar's map, over the thin missing track */
+  --color-controls-downloaded: rgb(255 255 255 / 0.55);
+  --color-controls-buffered: rgb(255 255 255 / 0.9);
   --color-controls-hover: rgb(255 255 255 / 0.16);
   --size-controls-icon: 1.5rem;
   --height-seek: 0.3rem;

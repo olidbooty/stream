@@ -665,6 +665,7 @@ h2 {
 .player-controls__seek,
 .player-controls__volume {
   --seek-fill: 0%;
+  --seek-layers: none;
   appearance: none;
   height: var(--size-seek-thumb);
   margin: 0;
@@ -705,6 +706,30 @@ h2 {
     var(--color-controls-fill) var(--seek-fill),
     var(--color-controls-track) var(--seek-fill)
   );
+}
+
+/* Step 3.9: played, buffered and on disk at full height over a thin track
+ * for what is missing, so height tells them apart as well as colour. */
+.player-controls__seek--map::-webkit-slider-runnable-track {
+  background: var(--seek-layers);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 50%;
+}
+
+.player-controls__seek--map::-moz-range-track {
+  background: var(--seek-layers);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 50%;
 }
 
 .player-controls__seek::-webkit-slider-thumb,

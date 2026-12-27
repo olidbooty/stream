@@ -59,6 +59,23 @@ function tags(
   return result;
 }
 
+// An episode leads with its show, season and episode (step 3.14), with the
+// path under it; any other file shows its path.
+function name(file: TorrentFileInfo): HTMLElement {
+  if (!file.episode) {
+    return el('span', { className: 'file-list__path', text: file.path });
+  }
+  return el(
+    'span',
+    { className: 'file-list__name' },
+    el('span', { className: 'file-list__episode', text: file.episode.title }),
+    el('span', {
+      className: 'file-list__path file-list__path--under',
+      text: file.path,
+    }),
+  );
+}
+
 // Every video can be played, not just the main one (Decision #3).
 function playLink(infoHash: string, file: TorrentFileInfo): HTMLElement[] {
   if (file.media !== 'video' && file.media !== 'video-may-not-play') return [];
@@ -86,7 +103,7 @@ export function fileList(
           className: 'file-list__item',
           attrs: { 'data-index': String(file.index) },
         },
-        el('span', { className: 'file-list__path', text: file.path }),
+        name(file),
         el('span', {
           className: 'file-list__size',
           text: formatBytes(file.length),

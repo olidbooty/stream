@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sampleDetail } from '../sample-data.js';
 import { button, linkButton } from './button.js';
 import { confirmDialog } from './confirm-dialog.js';
 import { field } from './field.js';
+import { fileList } from './file-list.js';
 import { progressBar, updateProgressBar } from './progress-bar.js';
 import { stateBadge, updateStateBadge } from './state-badge.js';
 import { statusBanner } from './status-banner.js';
@@ -213,5 +215,37 @@ describe('videoPlayer', () => {
   it('has no source without one', () => {
     const { video } = videoPlayer({ title: 'x', tracks: [], backHref: '#' });
     expect(video.hasAttribute('src')).toBe(false);
+  });
+});
+
+describe('fileList', () => {
+  // Step 3.14: an episode leads with its show, season and episode.
+  it('names an episode above its path, and shows other files by path', () => {
+    const detail = sampleDetail();
+    const [subtitle, video] = detail.files ?? [];
+    const episode = {
+      show: 'Made Up Show',
+      season: 1,
+      episode: 2,
+      lastEpisode: 2,
+      name: 'Title',
+      title: 'Made Up Show S01E02 - Title',
+    };
+    const list = fileList({
+      ...detail,
+      files: [subtitle, { ...video, episode }],
+    });
+    const [plain, named] = list.querySelectorAll('.file-list__item');
+
+    expect(plain.querySelector('.file-list__path')?.textContent).toBe(
+      subtitle.path,
+    );
+    expect(plain.querySelector('.file-list__episode')).toBeNull();
+    expect(named.querySelector('.file-list__episode')?.textContent).toBe(
+      'Made Up Show S01E02 - Title',
+    );
+    expect(named.querySelector('.file-list__path')?.textContent).toBe(
+      video.path,
+    );
   });
 });

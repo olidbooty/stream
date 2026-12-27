@@ -299,6 +299,60 @@ describe('DLNA routes', () => {
     expect(show).toContain('video/mp4:DLNA.ORG_OP=01');
   });
 
+  // Step 3.14: only a torrent spanning seasons gets season folders; the
+  // single-season SHOW above lists its episodes directly.
+  it('lists a folder per season when a torrent has more than one', async () => {
+    const PACK = 'aa'.repeat(20);
+    client.add(`magnet:?xt=urn:btih:${PACK}`).simulateMetadata({
+      name: 'Made Up Show Complete',
+      files: [
+        {
+          name: 'Show.S02E01.mkv',
+          path: 'Pack/S2/Show.S02E01.mkv',
+          length: MB,
+        },
+        {
+          name: 'Show.S01E02.mkv',
+          path: 'Pack/S1/Show.S01E02.mkv',
+          length: MB,
+        },
+        {
+          name: 'Show.S01E01.mkv',
+          path: 'Pack/S1/Show.S01E01.mkv',
+          length: MB,
+        },
+        { name: 'Bonus.mkv', path: 'Pack/Bonus.mkv', length: MB },
+      ],
+    });
+
+    const top = result(await browse(PACK));
+    const season1 = result(await browse(`${PACK}/s1`));
+    const episode = result(await browse(`${PACK}/0`, 'BrowseMetadata'));
+    const folder = result(await browse(`${PACK}/s2`, 'BrowseMetadata'));
+
+    expect(top.total).toBe(3);
+    expect(top.didl).toContain(
+      `<container id="${PACK}/s1" parentID="${PACK}" restricted="1" searchable="0" childCount="2"><dc:title>Season 1</dc:title>`,
+    );
+    expect(top.didl.indexOf(`${PACK}/s1"`)).toBeLessThan(
+      top.didl.indexOf(`${PACK}/s2"`),
+    );
+    expect(top.didl).toContain(`<item id="${PACK}/3" parentID="${PACK}"`);
+    expect(top.didl).not.toContain(`${PACK}/0"`);
+    expect(season1.total).toBe(2);
+    expect(season1.didl.indexOf(`${PACK}/2"`)).toBeLessThan(
+      season1.didl.indexOf(`${PACK}/1"`),
+    );
+    expect(episode.didl).toContain(
+      `<item id="${PACK}/0" parentID="${PACK}/s2"`,
+    );
+    expect(folder.didl).toContain(
+      'childCount="1"><dc:title>Season 2</dc:title>',
+    );
+    const missing = await browse(`${PACK}/s3`);
+    expect(text(missing)).toContain('<errorCode>701</errorCode>');
+  });
+
   it('answers BrowseMetadata for the root, a folder and a video', async () => {
     addTorrents();
 
@@ -328,7 +382,14 @@ describe('DLNA routes', () => {
   it('answers 701 for an object that is not there', async () => {
     addTorrents();
 
-    for (const id of [PENDING, `${FILM}/2`, `${FILM}/9`, `${FILM}/x`, 'nope']) {
+    for (const id of [
+      PENDING,
+      `${FILM}/2`,
+      `${FILM}/9`,
+      `${FILM}/x`,
+      `${SHOW}/s1`,
+      'nope',
+    ]) {
       const res = await browse(id);
       expect(res.status).toBe(500);
       expect(text(res)).toContain('<errorCode>701</errorCode>');

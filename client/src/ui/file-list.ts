@@ -43,6 +43,16 @@ function tags(
   } else if (file.media === 'subtitle') {
     result.push(el('span', { className: 'file-list__tag', text: 'Subtitle' }));
   }
+  // Step 4.2c: why a Roku probably can't play it, named so the owner knows
+  // before picking it on the TV.
+  if (file.roku.length > 0) {
+    result.push(
+      el('span', {
+        className: 'file-list__tag file-list__tag--warning',
+        text: `Not for Roku (${file.roku.join(', ')})`,
+      }),
+    );
+  }
   if (file.sample) {
     result.push(el('span', { className: 'file-list__tag', text: 'Sample' }));
   }

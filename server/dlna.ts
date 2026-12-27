@@ -2,8 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import express, { type Request, type Response, Router } from 'express';
 import type WebTorrent from 'webtorrent';
 import type { Torrent } from 'webtorrent';
+import { type CodecProbe, rokuIssues } from './codec-probe.js';
 import { matchSubtitles } from './media.js';
 import { lanAddresses as systemLanAddresses } from './network.js';
+import { isRoku, withRokuIssues } from './roku.js';
 import { mediaInputs } from './torrent-selection.js';
 import { lanOrigins, streamUrl, tvVideos, videoTitle } from './tv-playlist.js';
 
@@ -341,10 +343,19 @@ function torrentFolder(torrent: Torrent): DidlObject {
   };
 }
 
+// Step 4.2c: what a Browse needs to mark videos for a Roku.
+export interface RokuMarks {
+  // Whether the player asking is a Roku; only a Roku sees the marks, since
+  // VLC plays these files.
+  roku: boolean;
+  probe?: CodecProbe;
+}
+
 function videoItem(
   torrent: Torrent,
   index: number,
   origin: string,
+  marks: RokuMarks | undefined,
 ): DidlObject {
   const file = torrent.files[index];
   const base = `${origin}/api/torrents/${torrent.infoHash}/files`;
@@ -352,7 +363,10 @@ function videoItem(
     kind: 'item',
     id: `${torrent.infoHash}/${index}`,
     parentId: torrent.infoHash,
-    title: videoTitle(torrent, index),
+    title: withRokuIssues(
+      videoTitle(torrent, index),
+      marks?.roku ? rokuIssues(torrent, index, marks.probe) : [],
+    ),
     url: streamUrl(origin, torrent, index),
     mimeType: videoMimeType(file.type, file.name),
     size: file.length,
@@ -394,6 +408,7 @@ export function browse(
   { objectId, metadata, start, count }: BrowseRequest,
   origin: string,
   name: string,
+  marks?: RokuMarks,
 ): BrowseResult {
   const [infoHash, index, ...rest] = objectId.split('/');
   let self: DidlObject;
@@ -415,13 +430,14 @@ export function browse(
     }
     if (index === undefined) {
       self = torrentFolder(torrent);
-      children = () => videos.map((video) => videoItem(torrent, video, origin));
+      children = () =>
+        videos.map((video) => videoItem(torrent, video, origin, marks));
     } else {
       const video = Number(index);
       if (!/^\d+$/.test(index) || !videos.includes(video)) {
         throw new NoSuchObject(objectId);
       }
-      self = videoItem(torrent, video, origin);
+      self = videoItem(torrent, video, origin, marks);
       children = () => [];
     }
   }
@@ -492,6 +508,8 @@ export interface DlnaRouterOptions {
   // The DLNA setting: while it is off the routes answer 404.
   enabled?: () => boolean;
   lanAddresses?: () => string[];
+  // Step 4.2c: reads complete videos' codecs for the Roku marks.
+  probe?: CodecProbe;
 }
 
 export function dlnaRouter({
@@ -499,6 +517,7 @@ export function dlnaRouter({
   device,
   enabled = () => true,
   lanAddresses = systemLanAddresses,
+  probe,
 }: DlnaRouterOptions): Router {
   const router = Router();
   router.use((_req, _res, next) => next(enabled() ? undefined : 'router'));
@@ -556,6 +575,7 @@ export function dlnaRouter({
           },
           origin,
           device.name,
+          { roku: isRoku(req.get('user-agent')), probe },
         );
         return {
           Result: didl(objects),

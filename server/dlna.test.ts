@@ -237,6 +237,30 @@ describe('DLNA routes', () => {
     expect(text(cm)).toContain('<name>GetProtocolInfo</name>');
   });
 
+  it('marks videos a Roku probably cannot play, only for a Roku (step 4.2c)', async () => {
+    client.add(`magnet:?xt=urn:btih:${FILM}`).simulateMetadata({
+      name: 'Film',
+      files: [
+        { name: 'Film.x265.mkv', path: 'Film/Film.x265.mkv', length: 700 * MB },
+        { name: 'Film.x264.mp4', path: 'Film/Film.x264.mp4', length: 700 * MB },
+      ],
+    });
+
+    const roku = result(
+      await browse(FILM).set('User-Agent', 'Roku/DVP-14.0 (14.0.4183-88)'),
+    );
+    const vlc = result(
+      await browse(FILM).set('User-Agent', 'VLC/3.0.20 LibVLC/3.0.20'),
+    );
+
+    expect(roku.didl).toContain(
+      '<dc:title>Film.x265 (may not play: HEVC video)</dc:title>',
+    );
+    expect(roku.didl).toContain('<dc:title>Film.x264</dc:title>');
+    expect(vlc.didl).toContain('<dc:title>Film.x265</dc:title>');
+    expect(vlc.didl).not.toContain('may not play');
+  });
+
   it('lists a folder per torrent with a video', async () => {
     addTorrents();
 

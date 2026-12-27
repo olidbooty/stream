@@ -145,7 +145,8 @@ once for a `.torrent` upload, on `metadata` for a magnet link.
   stream counts, so it works from the page, the TV playlist and DLNA alike.
   Waiting for the playing episode keeps the two from sharing bandwidth, and
   it only goes one episode ahead: the one after starts when the next is
-  played. Extras, samples and the last episode fetch nothing. A film with
+  played. Extras, samples and the last episode fetch nothing, and nor does
+  an episode whose remaining bytes would pass the disk limit (4.3). A film with
   two main-sized encodes would fetch the other one; 3.14's episode names
   can narrow this.
 - **Streaming is separate.** A read stream fetches the range being played

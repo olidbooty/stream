@@ -12,7 +12,7 @@ const SEASON = [
   { name: 'Trailer.mp4', path: 'Show/Trailer.mp4', length: 50 },
 ];
 
-function season() {
+function season(fits?: (bytes: number) => boolean) {
   const client = new FakeWebTorrent();
   const fake = client.add('magnet:?xt=urn:btih:' + 'a'.repeat(40), {
     deselect: true,
@@ -21,7 +21,7 @@ function season() {
   const torrent = fake as unknown as Torrent;
   const selection = new TorrentSelection();
   selection.watch(torrent);
-  const prefetch = new EpisodePrefetch(selection);
+  const prefetch = new EpisodePrefetch(selection, fits);
   const selected = () => [...(selection.get(torrent) ?? [])].sort();
   return { fake, torrent, prefetch, selected };
 }
@@ -75,6 +75,20 @@ describe('EpisodePrefetch', () => {
 
     prefetch.playing(torrent, 3);
     prefetch.playing(torrent, 4);
+    expect(selected()).toEqual([0]);
+  });
+
+  it('skips the next episode when it would pass the disk limit', () => {
+    const asked: number[] = [];
+    const { fake, torrent, prefetch, selected } = season((bytes) => {
+      asked.push(bytes);
+      return false;
+    });
+    fake.simulateFileDownload(1, 400);
+
+    prefetch.playing(torrent, 0);
+    fake.simulateFileDownload(0, 1000);
+    expect(asked).toEqual([600]);
     expect(selected()).toEqual([0]);
   });
 });

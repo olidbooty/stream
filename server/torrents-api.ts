@@ -269,7 +269,10 @@ export function torrentsRouter({
   };
 
   const selection = new TorrentSelection(save);
-  const prefetch = new EpisodePrefetch(selection);
+  const prefetch = new EpisodePrefetch(selection, (bytes) => {
+    const usage = disk?.usage();
+    return !usage || usage.limit === null || usage.used + bytes <= usage.limit;
+  });
   const tracking: Tracking = {
     watch,
     selection,

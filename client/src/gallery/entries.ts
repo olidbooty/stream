@@ -386,6 +386,45 @@ export const entries: GalleryEntry[] = [
       });
     },
   },
+  {
+    component: 'File list',
+    state: 'episodes (3.14)',
+    render: () => {
+      const detail = sampleDetail();
+      const episode = (season: number, number: number, name: string) => ({
+        show: 'Made Up Show',
+        season,
+        episode: number,
+        lastEpisode: number,
+        name,
+        title: `Made Up Show S0${season}E0${number} - ${name}`,
+      });
+      const [, video] = detail.files ?? [];
+      return fileList({
+        ...detail,
+        mainFile: 0,
+        files: [
+          {
+            ...video,
+            index: 0,
+            name: 'Made.Up.Show.S01E01.Pilot.1080p.WEB.x264.mkv',
+            path: 'Made.Up.Show.S01/Made.Up.Show.S01E01.Pilot.1080p.WEB.x264.mkv',
+            subtitles: [],
+            episode: episode(1, 1, 'Pilot'),
+          },
+          {
+            ...video,
+            index: 1,
+            name: 'Made.Up.Show.S01E02.The.Return.1080p.WEB.x264.mkv',
+            path: 'Made.Up.Show.S01/Made.Up.Show.S01E02.The.Return.1080p.WEB.x264.mkv',
+            selected: false,
+            subtitles: [],
+            episode: episode(1, 2, 'The Return'),
+          },
+        ],
+      });
+    },
+  },
   ...(
     [
       ['videos with tags', MEDIA_VIDEOS],

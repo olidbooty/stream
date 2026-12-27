@@ -385,6 +385,22 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+.file-list__name {
+  display: flex;
+  flex: 1 1 var(--width-file-path);
+  flex-direction: column;
+  min-width: 0;
+}
+
+.file-list__episode {
+  font-weight: 600;
+}
+
+.file-list__path--under {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
 .file-list__size {
   color: var(--color-text-muted);
 }

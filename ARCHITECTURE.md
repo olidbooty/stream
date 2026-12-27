@@ -138,6 +138,16 @@ once for a `.torrent` upload, on `metadata` for a magnet link.
 - **Another video.** `POST /api/torrents/:infoHash/files/:index/select`
   adds a video and its subtitles. Nothing is dropped, so switching episodes
   keeps a partial download going. Only videos can be selected (`400`).
+- **The next episode** (step 3.13). Once a main-sized video that is being
+  streamed is on disk, the next main-sized video in `videos` order is
+  selected with its subtitles (`nextEpisode()` in `server/media.ts`,
+  `EpisodePrefetch` in `server/episode-prefetch.ts`). Any `GET` of the
+  stream counts, so it works from the page, the TV playlist and DLNA alike.
+  Waiting for the playing episode keeps the two from sharing bandwidth, and
+  it only goes one episode ahead: the one after starts when the next is
+  played. Extras, samples and the last episode fetch nothing. A film with
+  two main-sized encodes would fetch the other one; 3.14's episode names
+  can narrow this.
 - **Streaming is separate.** A read stream fetches the range being played
   whether or not its file is selected, so any file plays at once. The
   selection only decides what keeps downloading in the background.

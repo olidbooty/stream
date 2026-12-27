@@ -98,8 +98,9 @@ The Dashboard shows live progress for each milestone.
    npm test
    npm run build
    ```
-   If the change touches adding torrents, streaming or the player, run
-   `npm run test:e2e` too (step 4.5).
+   If the change touches adding torrents, streaming, the player or the
+   page's layout, run `npm run test:e2e` too (step 4.5, with its phone-width
+   check).
    Add or update tests as described in [TESTING.md](TESTING.md). Pull requests
    have no CI, so these local runs are the only check before merging. After
    a merge, the gallery workflow runs lint, typecheck and the tests on `main`
@@ -110,6 +111,10 @@ The Dashboard shows live progress for each milestone.
    - decisions made, with the Risks & Decisions number
    - how it was tested: the automated tests added, plus anything checked by
      hand in a browser (see [TESTING.md](TESTING.md#manual-testing))
+   - for a change you can see on the page, a screenshot at 360 px wide, from
+     the gallery or the page. A phone width needs no phone: use the browser's
+     device toolbar or Playwright. Checks on real phones, TVs, Safari and
+     screen readers are separate, and a PR that skips them says so
    - follow-ups for later steps
 
    If the step changes how things are set up, run, tested or structured,

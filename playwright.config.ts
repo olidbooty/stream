@@ -25,11 +25,18 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testMatch: 'playback.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         // Playwright's Chromium lacks H.264, so the fixture is VP9 and Opus.
         launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
       },
+    },
+    {
+      // The page and the player at phone width: a 320 px wide touch screen.
+      name: 'phone',
+      testMatch: 'phone.spec.ts',
+      use: { ...devices['Galaxy S9+'] },
     },
   ],
   webServer: {

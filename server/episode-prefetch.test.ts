@@ -57,15 +57,15 @@ describe('EpisodePrefetch', () => {
     expect(selected()).toEqual([0, 1, 2, 3]);
   });
 
-  it('follows the episode played last', () => {
+  it('keeps waiting for an episode while another file is probed', () => {
     const { fake, torrent, prefetch, selected } = season();
     prefetch.playing(torrent, 0);
     prefetch.playing(torrent, 1);
 
     fake.simulateFileDownload(0, 1000);
-    expect(selected()).toEqual([0]);
+    expect(selected()).toEqual([0, 1, 2]);
     fake.simulateFileDownload(1, 1000);
-    expect(selected()).toEqual([0, 3]);
+    expect(selected()).toEqual([0, 1, 2, 3]);
   });
 
   it('fetches nothing after the last episode or an extra', () => {

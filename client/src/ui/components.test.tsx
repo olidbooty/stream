@@ -280,7 +280,9 @@ describe('VideoPlayer', () => {
     );
     const video = element.querySelector('video')!;
     expect(video.getAttribute('src')).toBe('/stream');
-    expect(video.hasAttribute('controls')).toBe(true);
+    // Step 3.6: our controls, not the browser's.
+    expect(video.hasAttribute('controls')).toBe(false);
+    expect(element.querySelector('.player-controls')).not.toBeNull();
     expect(video.getAttribute('preload')).toBe('metadata');
     const tracks = [...video.querySelectorAll('track')];
     expect(tracks.map((t) => t.getAttribute('srclang'))).toEqual(['en', null]);

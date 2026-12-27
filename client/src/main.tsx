@@ -44,7 +44,7 @@ const list = torrentList({
 
 // Step 5.3: the server's own media folder, under the torrents.
 const media = mediaList({ api });
-const player = createPlayer({ api });
+const player = createPlayer({ api, storage: storageOrNull() });
 const form = torrentForm({ api, onAdded: () => void refresh() });
 const tv = tvPlaylist({ api, clipboard: navigator.clipboard });
 const settings = settingsPanel({

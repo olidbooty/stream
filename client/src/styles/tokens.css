@@ -71,6 +71,18 @@
   --color-backdrop: rgb(0 0 0 / 0.45);
   /* Letterboxing around a video, in either theme */
   --color-video-backdrop: #000000;
+  /* Step 3.6: the player's own controls, over the video in either theme */
+  --color-controls-text: #ffffff;
+  --color-controls-scrim: rgb(0 0 0 / 0.72);
+  --color-controls-track: rgb(255 255 255 / 0.35);
+  --color-controls-fill: #7b9cff;
+  --color-controls-hover: rgb(255 255 255 / 0.16);
+  --size-controls-icon: 1.5rem;
+  --height-seek: 0.3rem;
+  --size-seek-thumb: 0.9rem;
+  --width-volume: 5rem;
+  --duration-controls: 200ms;
+  --opacity-idle: 0;
   --opacity-disabled: 0.55;
   --opacity-stale: 0.6;
 }

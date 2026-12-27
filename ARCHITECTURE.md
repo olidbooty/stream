@@ -721,6 +721,43 @@ testing), and added what the player shows about it.
   trackers find peers again; a torrent with a single known peer stays at 0
   peers until it is removed and added again.
 
+### Player controls
+
+Step 3.6 replaced the native `<video>` controls with our own (Decision #31),
+so step 3.9 can draw the downloaded pieces on the seek bar.
+
+- **What they are.** `PlayerControls` (`client/src/ui/player-controls.tsx`)
+  is plain data in, elements out: a Play/Pause button, a Mute button, a seek
+  `<input type=range>` (`step=any`, its `aria-valuetext` "1:05 of 45:00"), a
+  volume range, the time, a subtitles `<select>` (Off and each track) and a
+  Full screen button. Native buttons and ranges, so keyboards, screen
+  readers and touch work as they do on any page. `useVideoControls()`
+  (`client/src/ui/use-video-controls.ts`) reads the `<video>`'s events into
+  that data and does what the buttons ask. A click on the video plays or
+  pauses it; a double click goes full screen.
+- **Keyboard.** While the player shows, page-wide: Space or K plays and
+  pauses, Left/Right seek 5 s, J/L 10 s, Up/Down change the volume, M mutes,
+  F goes full screen, C cycles the subtitles, Home/End and 0 to 9 jump to the
+  start, end or a tenth of the way. On the seek bar the arrows seek 5 s and
+  Page Up/Down 10 s; the volume bar keeps its own arrows. Keys are left alone
+  in text fields, selects and dialogs (the Help guide), and Space and Enter
+  on a focused button or link press it.
+- **Hiding.** While the video plays, the controls fade 3 s after the pointer
+  last moved over it, along with the pointer, and come back on a move, a key
+  or a pause. They stay up while the keyboard focus is on one of them.
+- **Full screen** is the page's `.player` element, not the `<video>`: the
+  play-next countdown and the status lines show over the video, and since
+  that element stays while one episode gives way to the next (3.15), the next
+  episode opens full screen too. Where the page can't go full screen (iPhone)
+  the button calls `video.webkitEnterFullscreen()`, the system player, which
+  keeps the subtitles. Where neither works the button is left out.
+- **The way back.** "Use the browser's controls" under the player brings
+  back the native ones (and turns our keyboard shortcuts off); the choice is
+  kept in `localStorage` (`stream.nativeControls`). It stays until step
+  3.10's parity check passes.
+- **Left for later.** A subtitles menu, speed, picture-in-picture and the
+  Media Session are 3.7; the pieces map on the seek bar is 3.9.
+
 ### Watching on a TV
 
 Step 3.11, for a Fire Stick or any TV with VLC, which has no Chromecast or
@@ -1060,7 +1097,7 @@ design stays next to the code.
 | 28 | DHT found no nodes on a host with IPv6 | Decided | Found when a trackerless magnet got no peers on the owner's Mac. `createTorrentClient()` makes DNS lookups prefer IPv4 for the whole process and bootstraps the DHT from a wider router list including `dht.libtorrent.org:25401`. Remove the DNS setting once `k-rpc-socket` looks up IPv4 itself. See [Creating the client](#creating-the-client) |
 | 29 | Design tokens are not the only source of colours and sizes | Decided | Found in the 23 Oct 26 frontend review: `components.css` hard-coded ten colours, lengths and opacities. They are tokens now, and a test fails on any colour, length or opacity literal in `components.css`. Step 2.7. See [Design system](#design-system) |
 | 30 | Dark mode can only follow the OS setting | Decided | `data-theme="light"` or `"dark"` on `<html>` forces a theme; without it `prefers-color-scheme` decides. Plain duplicated dark values rather than CSS `light-dark()`, which older TV browsers lack. Step 2.7 |
-| 31 | Replace the native `<video>` controls with our own | Decided | Needed for Feature Idea F01's downloaded-pieces map: browsers don't let the native seek bar be styled or extended. Full parity with the native controls, native HTML first (`<button>`, `<input type=range>`), features a browser lacks hidden, iPhone fullscreen falls back to native controls. 3.10 checks parity on every target browser and screen reader, and a way back to native controls stays until then. Steps 3.6 to 3.10 |
+| 31 | Replace the native `<video>` controls with our own | Decided | Needed for Feature Idea F01's downloaded-pieces map: browsers don't let the native seek bar be styled or extended. Full parity with the native controls, native HTML first (`<button>`, `<input type=range>`), features a browser lacks hidden, iPhone fullscreen falls back to native controls. 3.10 checks parity on every target browser and screen reader, and a way back to native controls stays until then. Steps 3.6 to 3.10; 3.6 built the controls. See [Player controls](#player-controls) |
 | 32 | How VLC on a TV finds the videos | Decided | `GET /tv.m3u`, an M3U playlist of every video (samples left out) with absolute stream URLs on the host the TV fetched it from, or the LAN address when that is `localhost`. URLs carry `?play`, which selects the video and resumes a paused torrent like Play in the page. No subtitles: VLC reads a playlist's `sub-file` as a local path and refuses `input-slave`. Step 3.11. See [Watching on a TV](#watching-on-a-tv) |
 | 33 | What to build next, given the owner watches in VLC | Decided | The custom controls (3.6 to 3.10) and the pre-play codec warning (4.2b) only help in a browser, so they wait (Priority Low; #31 stands). Next: DLNA browsing (3.12), the disk limit (4.3), then M6, packaging and discovery (5.1, 5.2) |
 | 34 | A dropped `x.pe` peer is never dialled again | Decided | Accepted: WebTorrent adds a magnet's `x.pe=` peers once, so a torrent whose only peer was dropped after 30 s of silence stays at 0 peers until it is added again. Only local test setups have a single `x.pe` peer as their only source; the DHT and trackers find peers again in a real swarm. See [Buffer health](#buffer-health) |

@@ -108,3 +108,15 @@ export function playerStats(
   if (ahead !== null) parts.push(`${formatAhead(ahead)} buffered`);
   return parts.join(' · ');
 }
+
+// "1:05", "1:02:05": a point in a video, for the player's controls
+// (step 3.6). Not yet known (NaN, Infinity) shows as 0:00.
+export function formatClock(seconds: number): string {
+  const whole = Number.isFinite(seconds) ? Math.max(Math.floor(seconds), 0) : 0;
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const secs = String(whole % 60).padStart(2, '0');
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}`
+    : `${minutes}:${secs}`;
+}

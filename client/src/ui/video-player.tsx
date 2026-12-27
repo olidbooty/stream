@@ -1,5 +1,8 @@
 import { Fragment, type Ref } from 'preact';
+import { useCallback, useRef } from 'preact/hooks';
 import { Button, LinkButton } from './button.js';
+import { PlayerControls } from './player-controls.js';
+import { useVideoControls } from './use-video-controls.js';
 
 export interface VideoTrack {
   src: string;
@@ -50,6 +53,19 @@ export interface VideoPlayerProps {
   // The "Next: ..." countdown.
   upNext?: UpNext | null;
   videoRef?: Ref<HTMLVideoElement>;
+  // Step 3.6: the browser's own controls instead of ours, kept as a way
+  // back until the parity check of step 3.10 passes.
+  nativeControls?: boolean;
+  // Offers the switch between the two when given.
+  onNativeControlsChange?(native: boolean): void;
+  // What goes full screen: the page's player element, which stays while
+  // one episode gives way to the next. The player's own section otherwise.
+  fullscreenTarget?: () => HTMLElement | null;
+}
+
+function setRef<T>(ref: Ref<T> | undefined, value: T | null): void {
+  if (typeof ref === 'function') ref(value);
+  else if (ref) ref.current = value;
 }
 
 function Status({ status }: { status: PlayerStatus | null }) {
@@ -98,10 +114,10 @@ function UpNextPanel({ next }: { next: UpNext | null }) {
   );
 }
 
-// The player view: a native <video> with controls, its subtitle tracks, a
-// status line for buffering and errors, a buffer health warning, and the
-// download's stats. Plain data in, elements out; player.ts wires it to the
-// media events and the API.
+// The player view: a <video> with our controls over it (step 3.6), or the
+// browser's own, its subtitle tracks, a status line for buffering and
+// errors, a buffer health warning, and the download's stats. Plain data in,
+// elements out; player.tsx wires it to the media events and the API.
 export function VideoPlayer({
   title,
   src,
@@ -112,46 +128,91 @@ export function VideoPlayer({
   health = null,
   upNext = null,
   videoRef,
+  nativeControls = false,
+  onNativeControlsChange,
+  fullscreenTarget,
 }: VideoPlayerProps) {
+  const section = useRef<HTMLElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const attachVideo = useCallback(
+    (node: HTMLVideoElement | null) => {
+      video.current = node;
+      setRef(videoRef, node);
+    },
+    [videoRef],
+  );
+  const target = fullscreenTarget ?? (() => section.current);
+  const controls = useVideoControls(video, target, !nativeControls);
+  const custom = !nativeControls;
   return (
-    <section class="video-player" aria-label={`Playing ${title}`}>
+    <section
+      ref={section}
+      class="video-player"
+      aria-label={`Playing ${title}`}
+      data-idle={custom && controls.idle ? 'true' : undefined}
+    >
       <div class="video-player__head">
         <LinkButton href={backHref}>Back to torrents</LinkButton>
         <h2 class="video-player__title">{title}</h2>
       </div>
-      {/* biome-ignore lint/a11y/useMediaCaption: the tracks are the subtitles that come with the video, when it has any. */}
-      <video
-        ref={videoRef}
-        class="video-player__video"
-        controls
-        playsInline
-        preload="metadata"
-        src={src}
+      <div
+        class="video-player__stage"
+        onPointerMove={custom ? controls.wake : undefined}
+        onFocusIn={custom ? controls.wake : undefined}
       >
-        {tracks.map((track) => (
-          <track
-            key={track.src}
-            kind="subtitles"
-            src={track.src}
-            label={track.label}
-            srclang={track.language ?? undefined}
-          />
-        ))}
-      </video>
-      <UpNextPanel next={upNext} />
-      <Status status={status} />
-      {/* Its own status, so the warning is announced once when it appears,
-          apart from the buffering line and from the stats, which change
-          every second. Preact only touches it on a change. */}
-      <p
-        class="video-player__health status-banner"
-        role="status"
-        data-tone="warning"
-        hidden={health === null}
-      >
-        {health ?? ''}
-      </p>
-      <p class="video-player__stats">{stats}</p>
+        {/* biome-ignore lint/a11y/useMediaCaption: the tracks are the subtitles that come with the video, when it has any. */}
+        <video
+          ref={attachVideo}
+          class="video-player__video"
+          controls={nativeControls}
+          playsInline
+          preload="metadata"
+          src={src}
+          onClick={custom ? controls.actions.onPlayPause : undefined}
+          onDblClick={custom ? controls.actions.onFullscreen : undefined}
+        >
+          {tracks.map((track) => (
+            <track
+              key={track.src}
+              kind="subtitles"
+              src={track.src}
+              label={track.label}
+              srclang={track.language ?? undefined}
+            />
+          ))}
+        </video>
+        {custom && <PlayerControls {...controls.state} {...controls.actions} />}
+      </div>
+      {/* Under the video, or over it in full screen. */}
+      <div class="video-player__notices">
+        <UpNextPanel next={upNext} />
+        <Status status={status} />
+        {/* Its own status, so the warning is announced once when it
+            appears, apart from the buffering line and from the stats, which
+            change every second. Preact only touches it on a change. */}
+        <p
+          class="video-player__health status-banner"
+          role="status"
+          data-tone="warning"
+          hidden={health === null}
+        >
+          {health ?? ''}
+        </p>
+      </div>
+      <div class="video-player__foot">
+        <p class="video-player__stats">{stats}</p>
+        {onNativeControlsChange && (
+          <button
+            type="button"
+            class="video-player__switch"
+            onClick={() => onNativeControlsChange(!nativeControls)}
+          >
+            {nativeControls
+              ? 'Use stream’s controls'
+              : 'Use the browser’s controls'}
+          </button>
+        )}
+      </div>
     </section>
   );
 }

@@ -135,8 +135,16 @@ jsdom lacks three browser APIs the page uses:
   `buffered` on the element, and pass `createPlayer()` a `now` clock for the
   slow-download warning's delay. The arithmetic itself is pure
   (`client/src/buffer-health.ts`).
-  Real playback in Chromium is covered by the end-to-end test below;
-  seeking and subtitles are checked by hand in a browser.
+  The player controls (step 3.6) are tested in
+  `client/src/ui/player-controls.test.tsx`, which gives the `<video>` its own
+  `paused`, `currentTime`, `duration`, `play()` and `pause()`, and renders
+  inside `act()` from `preact/test-utils` so the effects that wire the media
+  events and the keyboard have run. jsdom has no `textTracks` or full-screen
+  API, so the controls treat them as missing; the full-screen test stubs
+  `document.fullscreenEnabled` and the target's `requestFullscreen()`.
+  Real playback in Chromium is covered by the end-to-end test below, which
+  presses the player's Play and Full screen buttons; seeking and subtitles
+  are checked by hand in a browser.
 
 The DLNA server's XML (`didl()`, `soapArgs()`, the SSDP messages) is pure
 and tested on its own; its routes are driven with supertest and SOAP bodies
@@ -312,6 +320,11 @@ only be checked with the real client and real devices. Check them by hand:
 5. Watch the server log for errors, the browser console, and for M4 steps
    the `<video>` element's `waiting` and `stalled` events. Seek forward to
    check the range requests.
+   For the player controls (step 3.6), check with the mouse, the keyboard
+   alone (Tab to each control; Space, K, the arrows, J, L, M, F, C, Home,
+   End and the number keys) and on a phone: subtitles turn on from the
+   select, full screen keeps the countdown in view and the next episode, and
+   "Use the browser's controls" brings back the native ones after a reload.
 6. Restart the server with Ctrl+C and `npm start` while a torrent is part
    downloaded. It should come back with the same progress, selected files
    and paused state, and its files should still be in `DOWNLOAD_DIR`.

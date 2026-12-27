@@ -3,6 +3,7 @@ import type { MediaVideo } from '../../server/media-folder.js';
 import { ApiError } from './api.js';
 import {
   createPlayer,
+  NATIVE_CONTROLS_KEY,
   PEER_WAIT_MS,
   SLOW_WARN_MS,
   UP_NEXT_SECONDS,
@@ -507,6 +508,38 @@ describe('createPlayer', () => {
     expect(document.querySelector('.video-player__stats')?.textContent).toBe(
       '50% downloaded · 2 peers · ↓ 1.3 MB/s',
     );
+  });
+
+  // Step 3.6: the way back to the browser's controls, until step 3.10.
+  it('remembers the choice of the browser’s controls', async () => {
+    const saved = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => void saved.set(key, value),
+    };
+    const api = {
+      getTorrent: vi.fn().mockResolvedValue(sampleDetail()),
+      selectFile: vi.fn().mockResolvedValue(undefined),
+      resumeTorrent: vi.fn().mockResolvedValue(undefined),
+      getMediaFolder: vi.fn(),
+    };
+    const first = createPlayer({ api, storage });
+    document.body.append(first.element);
+    await first.open({ infoHash: SAMPLE_HASH, index: 1 });
+    expect(video().hasAttribute('controls')).toBe(false);
+    (
+      document.querySelector('.video-player__switch') as HTMLButtonElement
+    ).click();
+    expect(video().hasAttribute('controls')).toBe(true);
+    expect(saved.get(NATIVE_CONTROLS_KEY)).toBe('1');
+    first.close();
+    document.body.replaceChildren();
+
+    const again = createPlayer({ api, storage });
+    document.body.append(again.element);
+    await again.open({ infoHash: SAMPLE_HASH, index: 1 });
+    expect(video().hasAttribute('controls')).toBe(true);
+    expect(document.querySelector('.player-controls')).toBeNull();
   });
 
   it('releases the stream when closed', async () => {

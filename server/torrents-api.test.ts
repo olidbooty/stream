@@ -1208,6 +1208,44 @@ describe('/api/torrents', () => {
   });
 
   // Decision #20.
+  describe('GET /:infoHash/files/:index/pieces', () => {
+    it("reports which of the file's pieces are on disk", async () => {
+      await request(app).post('/api/torrents').send({ magnet: MAGNET });
+      const torrent = client.torrents[0];
+      torrent.simulateMetadata({
+        name: 'Sintel',
+        files: [{ name: 'Sintel.mp4', length: 3 * 16384 }],
+      });
+      torrent.simulatePieces([1]);
+
+      const res = await request(app).get(
+        `/api/torrents/${HASH}/files/0/pieces`,
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({
+        length: 3 * 16384,
+        done: false,
+        segments: [0, 1, 0],
+      });
+      // Reading it doesn't ask WebTorrent for any pieces.
+      expect(torrent.files[0].readStreams).toEqual([]);
+    });
+
+    it('waits for the file list and checks the index', async () => {
+      await request(app).post('/api/torrents').send({ magnet: MAGNET });
+      const url = `/api/torrents/${HASH}/files`;
+
+      expect((await request(app).get(`${url}/0/pieces`)).status).toBe(409);
+      client.torrents[0].simulateMetadata({
+        files: [{ name: 'a.mp4', length: 10 }],
+      });
+      expect((await request(app).get(`${url}/1/pieces`)).status).toBe(404);
+      expect((await request(app).get(`${url}/x/pieces`)).status).toBe(400);
+    });
+  });
+
   describe('GET /:infoHash/files/:index/subtitles.vtt', () => {
     const SRT = '1\r\n00:00:01,000 --> 00:00:02,500\r\nHello\r\n';
 

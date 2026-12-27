@@ -28,7 +28,9 @@ instead of typing the IP address. If another device already uses that name,
 it takes `stream-2.local` and says so at startup. Below the LAN URLs, the
 terminal prints a QR code of the first one, which a phone's camera opens.
 `.local` names don't work in every app (VLC on a Fire Stick, for one); the IP
-address and the QR code always do. On a Mac, the app the server runs in needs
+address and the QR code always do. On Android, if the browser says it can't connect to either, allow it
+**Nearby devices** (Settings > Apps > the browser > Permissions); without
+it, the browser can't reach devices on the local network. On a Mac, the app the server runs in needs
 **Local Network** access for the name to work, as for DLNA below.
 
 `npm start` also starts the WebTorrent client, which finds peers through

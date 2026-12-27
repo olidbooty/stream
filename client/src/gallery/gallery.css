@@ -80,3 +80,10 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
+
+/* A stand-in for the video under the player controls (step 3.6). */
+.gallery__video {
+  min-height: calc(var(--control-height) * 4);
+  border-radius: var(--radius-md);
+  background: var(--color-video-backdrop);
+}

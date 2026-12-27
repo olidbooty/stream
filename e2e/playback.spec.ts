@@ -74,7 +74,9 @@ test('plays a video added by magnet link', async ({ page }) => {
 
   const video = page.locator('video');
   await expect(video).toBeVisible();
-  await video.evaluate((element: HTMLVideoElement) => element.play());
+  // Step 3.6: the player's own Play button.
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   // Played past the first second, with a picture: the bytes came from the
   // seeder through the server's range streaming.
   await expect
@@ -119,15 +121,25 @@ test('plays the next episode when one ends', async ({ page }) => {
     await element.play();
     element.currentTime = 4.5;
   });
+  // Step 3.6: full screen is the whole player, so the countdown shows in it
+  // and the next episode opens in it too.
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  await expect
+    .poll(() => page.evaluate(() => document.fullscreenElement?.className))
+    .toBe('player');
   await expect(page.getByText('Next: Show S01E02')).toBeVisible({
     timeout: 60_000,
   });
   await expect(page.getByRole('link', { name: 'Play now' })).toBeVisible();
 
-  // The countdown runs out, and the next episode opens and plays by itself.
-  await expect(page.getByRole('heading', { name: 'Show S01E02' })).toBeVisible({
-    timeout: 20_000,
-  });
+  // The countdown runs out, and the next episode opens and plays by itself,
+  // still full screen. Its heading is hidden there, so read its label.
+  await expect(
+    page.getByRole('region', { name: 'Playing Show S01E02' }),
+  ).toBeAttached({ timeout: 20_000 });
+  expect(await page.evaluate(() => document.fullscreenElement?.className)).toBe(
+    'player',
+  );
   await expect
     .poll(
       () => video.evaluate((element: HTMLVideoElement) => element.currentTime),

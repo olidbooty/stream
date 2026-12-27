@@ -41,6 +41,9 @@ export const PEER_WAIT_MS = 5000;
 export const SLOW_WARN_MS = 3000;
 // Step 3.15: how long the "Next: ..." countdown runs once a video ends.
 export const UP_NEXT_SECONDS = 10;
+// Step 3.6: set to '1' when the browser's own controls were chosen over
+// ours. Kept until the parity check of step 3.10 passes.
+export const NATIVE_CONTROLS_KEY = 'stream.nativeControls';
 
 // The episode to offer when a video ends.
 interface NextVideo {
@@ -61,7 +64,14 @@ interface Screen {
   setUpNext(next: UpNext | null): void;
 }
 
-type VideoView = Omit<VideoPlayerProps, 'videoRef' | 'backHref'>;
+type VideoView = Omit<
+  VideoPlayerProps,
+  | 'videoRef'
+  | 'backHref'
+  | 'nativeControls'
+  | 'onNativeControlsChange'
+  | 'fullscreenTarget'
+>;
 
 export interface PlayerOptions {
   api: Pick<
@@ -77,6 +87,8 @@ export interface PlayerOptions {
   now?: () => number;
   // Goes to a player address when the countdown ends; injected for tests.
   navigate?: (href: string) => void;
+  // Remembers the choice of controls; none keeps it for this page only.
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
 }
 
 export interface Player {
@@ -127,8 +139,23 @@ export function createPlayer({
   navigate = (href) => {
     globalThis.location.hash = href;
   },
+  storage = null,
 }: PlayerOptions): Player {
   const element = el('div', { className: 'player' });
+  let nativeControls = false;
+  try {
+    nativeControls = storage?.getItem(NATIVE_CONTROLS_KEY) === '1';
+  } catch {}
+  const chooseControls = (native: boolean) => {
+    nativeControls = native;
+    try {
+      storage?.setItem(NATIVE_CONTROLS_KEY, native ? '1' : '0');
+    } catch {}
+    draw();
+  };
+  // Full screen is the whole player element, which stays on the page from
+  // one episode to the next, so play-next keeps it (step 3.15).
+  const fullscreenTarget = () => element;
   // What the player shows: nothing, a note, or a video. Each video gets its
   // own key, so a new one never reuses the last one's <video>.
   let view:
@@ -151,6 +178,9 @@ export function createPlayer({
           {...view.props}
           backHref={backHref}
           videoRef={videoRef}
+          nativeControls={nativeControls}
+          onNativeControlsChange={chooseControls}
+          fullscreenTarget={fullscreenTarget}
         />
       ) : null,
       element,

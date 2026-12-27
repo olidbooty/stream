@@ -26,6 +26,7 @@ import { Button } from '../ui/button.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
 import { Field } from '../ui/field.js';
 import { FileList } from '../ui/file-list.js';
+import { type ControlsState, PlayerControls } from '../ui/player-controls.js';
 import { ProgressBar } from '../ui/progress-bar.js';
 import { StateBadge } from '../ui/state-badge.js';
 import { StatusBanner } from '../ui/status-banner.js';
@@ -211,6 +212,33 @@ function player(
       status={message === null ? null : { message, tone, action }}
       stats={playerStats(sampleSummary())}
     />
+  );
+}
+
+// Step 3.6: the controls on their own, over a stand-in for the video.
+function controls(state: Partial<ControlsState>): ComponentChild {
+  const none = () => {};
+  return (
+    <div class="video-player__stage gallery__video">
+      <PlayerControls
+        playing={false}
+        currentTime={0}
+        duration={888}
+        volume={1}
+        muted={false}
+        fullscreen={false}
+        canFullscreen
+        tracks={['English', 'German']}
+        track={-1}
+        {...state}
+        onPlayPause={none}
+        onSeek={none}
+        onVolume={none}
+        onMute={none}
+        onFullscreen={none}
+        onTrack={none}
+      />
+    </div>
   );
 }
 
@@ -547,6 +575,48 @@ export const entries: GalleryEntry[] = [
     component: 'Video player',
     state: 'no data arriving',
     render: () => bufferPlayer(3, 0),
+  },
+  {
+    component: 'Video player',
+    state: 'browser’s own controls (until step 3.10)',
+    render: () => (
+      <VideoPlayer
+        title="Sintel.mp4"
+        tracks={[]}
+        backHref="#"
+        stats={playerStats(sampleSummary())}
+        nativeControls
+        onNativeControlsChange={() => {}}
+      />
+    ),
+  },
+  {
+    component: 'Player controls',
+    state: 'paused at the start',
+    render: () => controls({}),
+  },
+  {
+    component: 'Player controls',
+    state: 'playing, half volume, subtitles on',
+    render: () =>
+      controls({ playing: true, currentTime: 312, volume: 0.5, track: 0 }),
+  },
+  {
+    component: 'Player controls',
+    state: 'muted, full screen, past an hour',
+    render: () =>
+      controls({
+        playing: true,
+        currentTime: 4000,
+        duration: 7384,
+        muted: true,
+        fullscreen: true,
+      }),
+  },
+  {
+    component: 'Player controls',
+    state: 'loading, no subtitles',
+    render: () => controls({ duration: Number.NaN, tracks: [] }),
   },
   {
     component: 'Video player',

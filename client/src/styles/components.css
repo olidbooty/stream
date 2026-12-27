@@ -62,6 +62,16 @@ h2 {
   box-shadow: var(--focus-ring);
 }
 
+/* Read by screen readers only. */
+.visually-hidden {
+  position: absolute;
+  width: var(--border-width);
+  height: var(--border-width);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Components set their own display, which would otherwise beat [hidden]. */
 [hidden] {
   /* biome-ignore lint/complexity/noImportantStyles: must win over components */
@@ -487,6 +497,244 @@ h2 {
   font-size: var(--text-sm);
 }
 
+/* What sits over the video: the video and its controls (step 3.6). */
+.video-player__stage {
+  position: relative;
+  display: grid;
+}
+
+.video-player__notices {
+  display: contents;
+}
+
+.video-player__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* The way back to the browser's controls until step 3.10: plain text. */
+.video-player__switch {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.player-controls {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-3) var(--space-2);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: linear-gradient(transparent, var(--color-controls-scrim));
+  color: var(--color-controls-text);
+  transition: opacity var(--duration-controls);
+}
+
+/* While it plays and nobody moves the pointer, the controls get out of the
+ * way, unless the keyboard is on one of them. */
+.video-player[data-idle] .player-controls:not(:has(:focus-visible)) {
+  opacity: var(--opacity-idle);
+}
+
+.player-controls__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.player-controls__spacer {
+  flex: 1;
+}
+
+.player-controls__button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.player-controls__button:hover {
+  background: var(--color-controls-hover);
+}
+
+.player-controls__icon {
+  width: var(--size-controls-icon);
+  height: var(--size-controls-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.player-controls__fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.player-controls__time {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.player-controls__select {
+  max-width: var(--width-file-path);
+  min-height: var(--control-height);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.player-controls__select:hover {
+  background: var(--color-controls-hover);
+}
+
+.player-controls__select option {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* The seek and volume bars: a filled track up to --seek-fill. */
+.player-controls__seek,
+.player-controls__volume {
+  --seek-fill: 0%;
+  appearance: none;
+  height: var(--size-seek-thumb);
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.player-controls__seek {
+  width: 100%;
+}
+
+.player-controls__volume {
+  width: var(--width-volume);
+}
+
+.player-controls__seek:disabled {
+  cursor: default;
+  opacity: var(--opacity-disabled);
+}
+
+.player-controls__seek::-webkit-slider-runnable-track,
+.player-controls__volume::-webkit-slider-runnable-track {
+  height: var(--height-seek);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--color-controls-fill) var(--seek-fill),
+    var(--color-controls-track) var(--seek-fill)
+  );
+}
+
+.player-controls__seek::-moz-range-track,
+.player-controls__volume::-moz-range-track {
+  height: var(--height-seek);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--color-controls-fill) var(--seek-fill),
+    var(--color-controls-track) var(--seek-fill)
+  );
+}
+
+.player-controls__seek::-webkit-slider-thumb,
+.player-controls__volume::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--size-seek-thumb);
+  height: var(--size-seek-thumb);
+  margin-top: calc((var(--height-seek) - var(--size-seek-thumb)) / 2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-controls-text);
+}
+
+.player-controls__seek::-moz-range-thumb,
+.player-controls__volume::-moz-range-thumb {
+  width: var(--size-seek-thumb);
+  height: var(--size-seek-thumb);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-controls-text);
+}
+
+/* Full screen is the page's player element, so the countdown and the
+ * status line stay in view and the next episode opens full screen too
+ * (step 3.15). In the gallery it is the player itself. */
+.player:fullscreen,
+.video-player:fullscreen {
+  background: var(--color-video-backdrop);
+}
+
+.player:fullscreen > .video-player,
+.video-player:fullscreen {
+  position: relative;
+  display: block;
+  height: 100%;
+}
+
+:fullscreen .video-player__head,
+:fullscreen .video-player__foot {
+  display: none;
+}
+
+:fullscreen .video-player__stage {
+  height: 100%;
+}
+
+/* No pointer over a playing video nobody is touching. */
+.video-player[data-idle] .video-player__stage {
+  cursor: none;
+}
+
+:fullscreen .video-player__video {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+}
+
+:fullscreen .player-controls {
+  border-radius: 0;
+}
+
+:fullscreen .video-player__notices {
+  position: absolute;
+  inset: var(--space-5) var(--space-5) auto auto;
+  display: grid;
+  gap: var(--space-2);
+  max-width: var(--width-dialog);
+}
+
+:fullscreen .video-player__notices > * {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
 .player__note {
   display: grid;
   justify-items: start;
@@ -495,6 +743,13 @@ h2 {
 
 .player__note p {
   margin: 0;
+}
+
+.player:fullscreen .player__note {
+  height: 100%;
+  place-content: center;
+  justify-items: center;
+  color: var(--color-controls-text);
 }
 
 /* Confirm dialog */

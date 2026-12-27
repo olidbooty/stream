@@ -443,6 +443,7 @@ h2 {
 /* Video player */
 .video-player {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -501,6 +502,8 @@ h2 {
 .video-player__stage {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 .video-player__notices {
@@ -531,6 +534,8 @@ h2 {
   position: absolute;
   inset: auto 0 0;
   display: grid;
+  /* Never wider than the video, however narrow the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   padding: var(--space-5) var(--space-3) var(--space-2);
   border-radius: 0 0 var(--radius-md) var(--radius-md);
@@ -589,9 +594,44 @@ h2 {
 }
 
 .player-controls__time {
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* On a narrow screen the volume bar and the time give way first, then the
+ * buttons down to three quarters of their size, so all of them stay on the
+ * video. */
+.player-controls__button,
+.player-menu {
+  flex: 0 1 var(--control-height);
+  min-width: calc(var(--control-height) * 0.75);
+}
+
+.player-menu > .player-controls__button {
+  width: 100%;
+}
+
+/* The time sits above the seek bar, so the buttons have the row. */
+.player-controls__time {
+  position: absolute;
+  inset: var(--space-1) var(--space-3) auto;
+}
+
+/* Phones and tablets: the volume is the device's buttons, as with the
+ * native controls there, so every button fits across a phone held
+ * upright. */
+@media (pointer: coarse) {
+  .player-controls__volume {
+    display: none;
+  }
+
+  .player-controls__row {
+    gap: var(--space-1);
+  }
 }
 
 /* Step 3.7: the subtitles and speed menus open upwards from their button. */
@@ -678,7 +718,9 @@ h2 {
 }
 
 .player-controls__volume {
+  flex: 0 1 var(--width-volume);
   width: var(--width-volume);
+  min-width: calc(var(--width-volume) / 2);
 }
 
 .player-controls__seek:disabled {

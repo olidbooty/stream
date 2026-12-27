@@ -31,7 +31,8 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
   const config = torrentConfig();
   const dlna = dlnaDevice(host, port);
   const mdnsOn = mdnsEnabled(process.env.MDNS);
-  // On a Mac, no idle sleep while someone watches (KEEP_AWAKE=0 turns it off).
+  // On a Mac, no idle sleep while someone watches, with KEEP_AWAKE=1
+  // (npm run start:keep-alive).
   const keepAwake = keepAwakeEnabled(process.env.KEEP_AWAKE)
     ? new KeepAwake({ block: caffeinate() })
     : undefined;
@@ -124,7 +125,7 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     }
     if (keepAwake) {
       console.log(
-        '  keeps the Mac from sleeping while someone watches (KEEP_AWAKE=0 turns it off)',
+        '  keeps the Mac from sleeping while someone watches (KEEP_AWAKE=1)',
       );
     }
     // Step 5.2: scan with a phone's camera to open the page.

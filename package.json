@@ -10,6 +10,7 @@
   "scripts": {
     "prestart": "npm run build",
     "start": "tsx server/index.ts",
+    "start:keep-alive": "KEEP_AWAKE=1 npm start",
     "dev": "vite",
     "build": "vite build",
     "build:gallery": "vite build --config vite.gallery.config.ts",

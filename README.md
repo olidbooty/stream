@@ -13,6 +13,7 @@ Node.js 24 LTS or newer (see `.nvmrc`).
 ```sh
 npm install
 npm start       # build client/ into public/, then serve it on http://localhost:1234
+npm run start:keep-alive  # the same, and a Mac stays awake while someone watches
 ```
 
 `npm start` runs `npm run build` first (the `prestart` script), so the server
@@ -47,7 +48,7 @@ over TCP, uTP and WebRTC. It is configured with environment variables:
 | `PORT_MAPPING` | `0`           | `1` lets the client ask your router to forward the peer port (UPnP and NAT-PMP) |
 | `DLNA`         | `1`           | `0` starts with the DLNA server off (it lists the torrents in VLC's Local network over UDP `1900`). Only used until the switch under Settings is changed, which then wins. Not available when `HOST` is `127.0.0.1` |
 | `MDNS`         | `1`           | `0` stops the server answering to `stream.local` (mDNS on UDP `5353`). Not available when `HOST` is `127.0.0.1` |
-| `KEEP_AWAKE`   | `1`           | On a Mac, keeps the computer from going to sleep while someone is watching, and for 10 minutes after the last bytes were sent (the display can still sleep). `0` turns it off. Does nothing on Linux, Windows or in Docker |
+| `KEEP_AWAKE`   | `0`           | `1` (what `npm run start:keep-alive` sets) keeps a Mac from going to sleep while someone is watching, and for 10 minutes after the last bytes were sent (the display can still sleep). Does nothing on Linux, Windows or in Docker |
 | `DISK_LIMIT_GB` | none         | Starting disk limit for the torrents, in decimal GB (`50`, `1.5`). Only used until a limit is saved under Settings on the page, which then wins |
 | `MEDIA_DIR`    | none          | A folder of your own videos to stream next to the torrents, on the page, in `/tv.m3u` and over DLNA (step 5.3). Only ever read, never changed or deleted. Rescanned at most every 30 seconds, so new files show up within that. Off when unset, when it isn't a readable folder, or when it is inside `DOWNLOAD_DIR` or contains it (the startup log says why). Hidden files and symbolic links are skipped |
 
@@ -220,9 +221,10 @@ included: VLC can't load them from a playlist. The address uses the
 computer's LAN address even when the page is open on `localhost`; if it
 lists several, try the next one when the TV can't connect.
 
-On a Mac the server keeps the computer from going to sleep while a video is
-playing, in the page, in VLC or over DLNA, and lets it sleep again 10 minutes
-after playback stops or is paused. The screen can still turn off. It can't
+Started with `npm run start:keep-alive` instead of `npm start`, the server
+keeps a Mac from going to sleep while a video is playing, in the page, in
+VLC or over DLNA, and lets it sleep again 10 minutes after playback stops or
+is paused. The screen can still turn off. It can't
 help once the Mac is asleep (a TV can't find or start a video until it is
 woken), and a MacBook still sleeps when its lid is closed, so leave it open.
 
@@ -413,6 +415,7 @@ biome.json                Biome lint and format config
 | Script               | What it does                         |
 | -------------------- | ------------------------------------ |
 | `npm start`          | Build the frontend, then run the Express server (via tsx) |
+| `npm run start:keep-alive` | Like `npm start`, and keeps a Mac from sleeping while someone is watching (`KEEP_AWAKE=1`) |
 | `npm run dev`        | Vite dev server                      |
 | `npm run build`      | Build the frontend into `public/`    |
 | `npm run build:gallery` | Build the component gallery into `dist-gallery/` |

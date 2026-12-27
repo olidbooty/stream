@@ -684,7 +684,8 @@ its own port. The Express route is used instead: one port, our own 404s, and
 it can be tested with supertest.
 
 **Keeping the Mac awake.** A Mac that goes to sleep mid-film stops the
-stream on the TV. On macOS, `KeepAwake` (`server/keep-awake.ts`) runs the
+stream on the TV. Started with `npm run start:keep-alive` (`KEEP_AWAKE=1`)
+on macOS, `KeepAwake` (`server/keep-awake.ts`) runs the
 built-in `caffeinate -i -w <server pid>` while someone is watching, and stops
 it afterwards:
 
@@ -705,7 +706,7 @@ it afterwards:
   shutting down stops it at once. If `caffeinate` can't run, that is logged
   once and nothing else changes.
 - **Elsewhere.** Off on Linux, Windows and in Docker, where an always-on box
-  isn't expected to sleep. `KEEP_AWAKE=0` turns it off on a Mac too.
+  isn't expected to sleep. Plain `npm start` leaves a Mac's sleep alone.
 - **Asleep already.** A Mac that is asleep doesn't answer, so a TV can't find
   or start a stream until someone wakes it. It only stops the Mac falling
   asleep during one.

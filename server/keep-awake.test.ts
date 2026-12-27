@@ -22,16 +22,16 @@ function blocker() {
 }
 
 describe('keepAwakeEnabled', () => {
-  it('is on by default on macOS only', () => {
-    expect(keepAwakeEnabled(undefined, 'darwin')).toBe(true);
-    expect(keepAwakeEnabled('', 'darwin')).toBe(true);
-    expect(keepAwakeEnabled('1', 'darwin')).toBe(true);
-    expect(keepAwakeEnabled(undefined, 'linux')).toBe(false);
-    expect(keepAwakeEnabled('1', 'win32')).toBe(false);
+  it('is off by default', () => {
+    expect(keepAwakeEnabled(undefined, 'darwin')).toBe(false);
+    expect(keepAwakeEnabled('', 'darwin')).toBe(false);
+    expect(keepAwakeEnabled('0', 'darwin')).toBe(false);
   });
 
-  it('is off with KEEP_AWAKE=0', () => {
-    expect(keepAwakeEnabled('0', 'darwin')).toBe(false);
+  it('is on with KEEP_AWAKE=1 on macOS only', () => {
+    expect(keepAwakeEnabled('1', 'darwin')).toBe(true);
+    expect(keepAwakeEnabled('1', 'linux')).toBe(false);
+    expect(keepAwakeEnabled('1', 'win32')).toBe(false);
   });
 
   it('refuses other values', () => {

@@ -32,7 +32,8 @@ export interface KeepAwakeOptions {
   log?: (message: string) => void;
 }
 
-// KEEP_AWAKE=0 turns it off; on by default, and only ever on macOS.
+// KEEP_AWAKE=1 (npm run start:keep-alive) turns it on; off by default, and
+// only ever on macOS.
 export function keepAwakeEnabled(
   value: string | undefined,
   platform: NodeJS.Platform = process.platform,
@@ -40,7 +41,7 @@ export function keepAwakeEnabled(
   if (value !== undefined && value !== '' && value !== '1' && value !== '0') {
     throw new Error(`KEEP_AWAKE must be 1 or 0, got "${value}"`);
   }
-  return value !== '0' && platform === 'darwin';
+  return value === '1' && platform === 'darwin';
 }
 
 export class KeepAwake {
@@ -102,7 +103,7 @@ export class KeepAwake {
     this.#held = this.#block();
     if (!this.#held) return;
     this.#log(
-      'someone is watching: keeping the computer awake (the display may still sleep; KEEP_AWAKE=0 turns this off)',
+      'someone is watching: keeping the computer awake (the display may still sleep)',
     );
     this.#timer = setInterval(() => this.#check(), this.#checkMs);
     // Never what keeps the server running.

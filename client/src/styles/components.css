@@ -541,7 +541,8 @@ h2 {
 
 /* While it plays and nobody moves the pointer, the controls get out of the
  * way, unless the keyboard is on one of them. */
-.video-player[data-idle] .player-controls:not(:has(:focus-visible)) {
+.video-player[data-idle]
+.player-controls:not(:has(:focus-visible, [aria-expanded="true"])) {
   opacity: var(--opacity-idle);
 }
 
@@ -593,25 +594,71 @@ h2 {
   white-space: nowrap;
 }
 
-.player-controls__select {
-  max-width: var(--width-file-path);
+/* Step 3.7: the subtitles and speed menus open upwards from their button. */
+.player-menu {
+  position: relative;
+}
+
+.player-menu__list {
+  position: absolute;
+  inset: auto 0 calc(100% + var(--space-1)) auto;
+  display: grid;
+  min-width: calc(var(--control-height) * 3);
+  max-height: var(--height-video);
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  z-index: 1;
+}
+
+.player-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   min-height: var(--control-height);
-  border: 0;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
-  background: none;
-  color: inherit;
-  font: inherit;
   font-size: var(--text-sm);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.player-controls__select:hover {
-  background: var(--color-controls-hover);
+.player-menu__item:hover,
+.player-menu__item:focus {
+  background: var(--color-surface-raised);
 }
 
-.player-controls__select option {
-  background: var(--color-surface);
-  color: var(--color-text);
+.player-menu__item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A tick before the checked item; the others keep its space. */
+.player-menu__item::before {
+  content: "";
+  width: var(--space-3);
+}
+
+.player-menu__item[aria-checked="true"]::before {
+  content: "✓";
+}
+
+.player-controls__rate {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtitles on: a bar under the captions icon. */
+.player-controls__badge {
+  display: inline-grid;
+  border-bottom: var(--height-seek) solid transparent;
+}
+
+.player-controls__badge[data-on] {
+  border-bottom-color: var(--color-controls-fill);
 }
 
 /* The seek and volume bars: a filled track up to --seek-fill. */

@@ -77,6 +77,12 @@ test('plays a video added by magnet link', async ({ page }) => {
   // Step 3.6: the player's own Play button.
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  // Step 3.7: the speed menu.
+  await page.getByRole('button', { name: 'Speed' }).click();
+  await page.getByRole('menuitemradio', { name: '1.5×' }).click();
+  expect(
+    await video.evaluate((element: HTMLVideoElement) => element.playbackRate),
+  ).toBe(1.5);
   // Played past the first second, with a picture: the bytes came from the
   // seeder through the server's range streaming.
   await expect

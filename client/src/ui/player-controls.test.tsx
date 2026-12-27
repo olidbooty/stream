@@ -34,6 +34,9 @@ const STATE: ControlsState = {
   canFullscreen: true,
   tracks: ['English', 'French'],
   track: -1,
+  rate: 1,
+  pip: false,
+  canPip: true,
 };
 
 const actions = () => ({
@@ -43,6 +46,8 @@ const actions = () => ({
   onMute: vi.fn(),
   onFullscreen: vi.fn(),
   onTrack: vi.fn(),
+  onRate: vi.fn(),
+  onPip: vi.fn(),
 });
 
 const button = (root: HTMLElement, name: string) =>
@@ -117,21 +122,84 @@ describe('PlayerControls', () => {
     ) as HTMLInputElement;
     volume.value = '0.25';
     volume.dispatchEvent(new Event('input', { bubbles: true }));
-    const select = root.querySelector('select') as HTMLSelectElement;
-    expect(select.labels?.[0]?.textContent).toBe('Subtitles');
-    expect([...select.options].map((o) => o.textContent)).toEqual([
-      'Subtitles off',
+    const subtitles = button(root, 'Subtitles');
+    subtitles.click();
+    const items = [
+      ...root.querySelectorAll<HTMLElement>(
+        '[aria-label="Subtitles"] ~ [role="menu"] [role="menuitemradio"]',
+      ),
+    ];
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Off',
       'English',
       'French',
     ]);
-    select.value = '1';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    items[2].click();
+    button(root, 'Speed').click();
+    (
+      root.querySelector(
+        '[role="menuitemradio"][data-value="1.5"]',
+      ) as HTMLElement
+    ).click();
+    button(root, 'Picture-in-picture').click();
     expect(calls.onPlayPause).toHaveBeenCalledOnce();
     expect(calls.onMute).toHaveBeenCalledOnce();
     expect(calls.onFullscreen).toHaveBeenCalledOnce();
     expect(calls.onSeek).toHaveBeenCalledWith(100);
     expect(calls.onVolume).toHaveBeenCalledWith(0.25);
     expect(calls.onTrack).toHaveBeenCalledWith(1);
+    expect(calls.onRate).toHaveBeenCalledWith(1.5);
+    expect(calls.onPip).toHaveBeenCalledOnce();
+  });
+
+  // Step 3.7: the WAI-ARIA menu button pattern.
+  it('opens a menu on the checked item, moves with the arrows and closes', () => {
+    const calls = actions();
+    const root = draw(<PlayerControls {...STATE} {...calls} track={0} />);
+    const subtitles = button(root, 'Subtitles');
+    expect(subtitles.getAttribute('aria-haspopup')).toBe('menu');
+    expect(subtitles.getAttribute('aria-expanded')).toBe('false');
+    act(() => subtitles.click());
+    expect(subtitles.getAttribute('aria-expanded')).toBe('true');
+    const menu = root.querySelector(
+      `#${subtitles.getAttribute('aria-controls')}`,
+    ) as HTMLElement;
+    expect(menu.getAttribute('role')).toBe('menu');
+    expect(menu.hidden).toBe(false);
+    const english = menu.querySelector('[data-value="0"]') as HTMLElement;
+    expect(english.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(english);
+    const key = (name: string) => {
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: name, bubbles: true }),
+      );
+    };
+    key('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('French');
+    key('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('Off');
+    key('End');
+    expect(document.activeElement?.textContent).toBe('French');
+    act(() => key('Escape'));
+    expect(menu.hidden).toBe(true);
+    expect(document.activeElement).toBe(subtitles);
+    expect(calls.onTrack).not.toHaveBeenCalled();
+    act(() => subtitles.click());
+    act(() => key('Enter'));
+    expect(calls.onTrack).toHaveBeenCalledWith(0);
+    expect(menu.hidden).toBe(true);
+  });
+
+  it('shows the speed and leaves out picture-in-picture where none', () => {
+    const root = draw(
+      <PlayerControls {...STATE} {...actions()} rate={1.25} canPip={false} />,
+    );
+    expect(button(root, 'Speed').textContent).toBe('1.25×');
+    expect(button(root, 'Picture-in-picture')).toBeNull();
+    const labels = [
+      ...root.querySelectorAll('[aria-label="Speed"] ~ [role="menu"] *'),
+    ].map((item) => item.textContent);
+    expect(labels).toEqual(['0.5×', '0.75×', 'Normal', '1.25×', '1.5×', '2×']);
   });
 
   it('leaves out the subtitles without tracks, and full screen where none', () => {
@@ -143,7 +211,7 @@ describe('PlayerControls', () => {
         canFullscreen={false}
       />,
     );
-    expect(root.querySelector('select')).toBeNull();
+    expect(button(root, 'Subtitles')).toBeNull();
     expect(button(root, 'Full screen')).toBeNull();
   });
 });
@@ -225,6 +293,57 @@ describe('VideoPlayer controls (step 3.6)', () => {
     expect(media.time()).toBe(0);
     press('4');
     expect(media.time()).toBe(40);
+  });
+
+  it('changes the speed with > and <, within the menu’s speeds', () => {
+    const { video } = playerWith();
+    press('>');
+    expect(video.playbackRate).toBe(1.25);
+    press('<');
+    press('<');
+    press('<');
+    expect(video.playbackRate).toBe(0.5);
+    press('<');
+    expect(video.playbackRate).toBe(0.5);
+  });
+
+  it('gives the Media Session the title and its play and seek actions', () => {
+    const handlers = new Map<string, MediaSessionActionHandler | null>();
+    const session = {
+      metadata: null as unknown,
+      setActionHandler: (
+        action: string,
+        handler: MediaSessionActionHandler | null,
+      ) => void handlers.set(action, handler),
+      setPositionState: vi.fn(),
+    };
+    Object.defineProperty(navigator, 'mediaSession', {
+      value: session,
+      configurable: true,
+    });
+    vi.stubGlobal(
+      'MediaMetadata',
+      class {
+        title: string;
+        constructor(init: { title: string }) {
+          this.title = init.title;
+        }
+      },
+    );
+    const { video, media } = playerWith({ title: 'Show S01E01' });
+    expect((session.metadata as { title: string }).title).toBe('Show S01E01');
+    handlers.get('play')?.({ action: 'play' });
+    expect(video.play).toHaveBeenCalledOnce();
+    handlers.get('seekforward')?.({ action: 'seekforward' });
+    expect(media.time()).toBe(10);
+    handlers.get('seekto')?.({ action: 'seekto', seekTime: 42 });
+    expect(media.time()).toBe(42);
+    act(() => render(null, host));
+    expect(session.metadata).toBeNull();
+    expect(handlers.get('play')).toBeNull();
+    // @ts-expect-error: back to jsdom's own.
+    delete navigator.mediaSession;
+    vi.unstubAllGlobals();
   });
 
   it('turns the volume with Up and Down, and mutes with m', () => {

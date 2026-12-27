@@ -87,3 +87,8 @@
   border-radius: var(--radius-md);
   background: var(--color-video-backdrop);
 }
+
+/* Room above the controls for an open menu. */
+.gallery__video--menu {
+  min-height: calc(var(--control-height) * 9);
+}

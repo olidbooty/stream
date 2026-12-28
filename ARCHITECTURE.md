@@ -24,6 +24,7 @@ VLC on a TV                               │   .../files/:index/select     │
 │ or Local network (DLNA)      │ ◀─ SSDP ─│   /api/media (MEDIA_DIR)      │
 └──────────────────────────────┘ /dlna/*  │   /api/settings and leftovers │
                                           │   /tv.m3u, /api/tv, /dlna/*   │
+                                          │   /api/search, /api/prowlarr  │
 phone, laptop                             │   404 for everything else     │
 ┌──────────────────────────────┐  mDNS    │ SSDP (UDP 1900), mDNS (5353)  │
 │ http://stream.local:1234     │ ───────▶ │ keep-awake (KEEP_AWAKE=1)     │
@@ -31,8 +32,15 @@ phone, laptop                             │   404 for everything else     │
                                           │   TCP, uTP, DHT, WebRTC       │
                                           │ DOWNLOAD_DIR, .torrents/      │
                                           │   (saved list, Decision #13), │
-                                          │   .settings.json              │
-                                          └───────────────────────────────┘
+                                          │   .settings.json, .prowlarr/  │
+                                          └──────┬─────────────┬──────────┘
+                              child process,     │             │ https
+                              127.0.0.1 only     ▼             ▼
+                                     ┌────────────────┐ ┌───────────────┐
+                                     │ Prowlarr       │ │ archive.org   │
+                                     │ while searchOn │ │ search and    │
+                                     │ ▶ ticked sites │ │ .torrent      │
+                                     └────────────────┘ └───────────────┘
 ```
 
 `server/start.ts` creates the client with `createTorrentClient()` from
@@ -43,7 +51,11 @@ TV routes, and `server/saved-torrents.ts` keeps the torrent list across
 restarts. `start.ts` also starts the DLNA announcements (`server/ssdp.ts`,
 routes in `server/dlna.ts`), the `stream.local` responder (`server/mdns.ts`)
 and, with `KEEP_AWAKE=1`, `server/keep-awake.ts`; `server/media-folder.ts`
-serves `MEDIA_DIR`. The API is listed in the [README](README.md#api).
+serves `MEDIA_DIR`. Search (milestone M7) is `server/search-api.ts` over
+`server/search.ts`, with Prowlarr run by `server/prowlarr-runner.ts` and the
+Internet Archive asked by `server/internet-archive.ts`; see [Searching for
+torrents](#searching-for-torrents). The API is listed in the
+[README](README.md#api).
 
 ### Adding torrents safely
 
@@ -309,6 +321,7 @@ on) are how `main.tsx` and the tests drive it:
 | `pieces-map.ts` | Step 3.9, as pure functions: the seek bar's downloaded and buffered spans, the gradient that draws them and the text screen readers get. See [Player controls](#player-controls) |
 | `tv-playlist.tsx` | The **Watch on TV** section of the settings page (step 3.11): asks `GET /api/tv` for the playlist's address and, from 3.12, the DLNA server's name to look for in VLC's Local network; shows the address with a Copy button where the page has a clipboard, and hides itself when the server can't answer. See [Watching on a TV](#watching-on-a-tv) |
 | `settings-panel.tsx` | The **Disk space** section of the settings page (Decision #36): usage, the disk limit form and the leftover files with their Delete buttons (#38). Also `diskFullMessage()`, the warning banner the list shows while a torrent is `diskFull`, since the usage itself is only on the settings page. See [Disk limit and settings](#disk-limit-and-settings) |
+| `search-settings.tsx` | Step 6.4: the **Search** section, first on the settings page: the search and Internet Archive switches, Prowlarr's download and start (polled every 2 s), the sites to tick with a filter box, and Remove Prowlarr. See [Search in Settings](#search-in-settings-step-64) |
 | `search-page.tsx` | Step 6.3: the search page at `#search`, opened from the Search link in the header. One box, Any/Film/TV, and season and episode boxes for TV; results as compact `SearchResultTile`s (`search-text.ts` writes their words), 30 at a time; Add sends the result's id and goes back to the list. See [Searching for torrents](#searching-for-torrents) |
 | `player-route.ts` | The page's addresses: the player at `#play/<infoHash>/<index>`, the settings page at `#settings` and, from 6.3, the search page at `#search`, opened from the Settings and Search links in the header. `main.tsx` shows the list, the player, the settings page or the search page on `hashchange`, so Back closes the player or the settings and a link opens either on another device. The TV address and the disk space are on their own page because each is set once and rarely changed, which keeps the list page to adding and watching torrents |
 | `player.tsx` | `createPlayer()`: fetches the torrent, starts the video's background download if it isn't selected (Decision #18), and shows `VideoPlayer` with the stream URL and a `<track>` per matched subtitle. Maps media events to a status line: Loading, Buffering, "Waiting for data from peers" after 5 s of `waiting` or on `stalled` while waiting, and, from 4.2a, a message per `MediaError` code naming the file and its container (`media-error.ts`): not supported, can't decode, or cut off with a Retry that reloads the stream and seeks back. A video whose metadata loads with `videoWidth` 0 gets a sound-only warning. Errors and the warning use the status banner's look and stay up through later `playing` events until the next load. Closing removes the `src` and calls `load()`, which aborts the range request so the server stops prioritising its pieces. The stats line follows the page's one event stream (Decision #21) and, from 3.5, adds the seconds buffered ahead; a separate warning line says when the download is slower than the video ([Buffer health](#buffer-health)) |
@@ -1127,16 +1140,29 @@ Milestone M7 (Decisions #44 to #49) puts one Search page in stream. Step 6.1
 built the server side: `server/prowlarr.ts` talks to the Prowlarr that
 stream runs on `127.0.0.1` (step 6.2, below), `server/search.ts` asks every
 source at once, and `server/search-api.ts` answers `GET /api/search` and
-`POST /api/search/add`.
+`POST /api/search/add`. 6.1a added the Internet Archive, 6.3 the page and
+6.4 the Settings section. How to use it is in the
+[README](README.md#finding-torrents-with-search).
+
+```
+#search page ── GET /api/search ──▶ search.ts ──┬─▶ Prowlarr source ── /api/v1/search ─▶ Prowlarr ─▶ ticked sites
+             ◀── results with ids ──            └─▶ Internet Archive ── advancedsearch.php ─▶ archive.org
+Add ── POST /api/search/add {id} ──▶ magnet or .torrent from that source only ──▶ torrentsRouter().add
+#settings ── /api/settings (searchOn, archiveOn), /api/prowlarr/indexers ──▶ prowlarr-runner.ts, indexers.ts
+```
+
+Only the Prowlarr in `DOWNLOAD_DIR/.prowlarr` is used, never one the user
+already runs (out of scope for M7, since the owner runs none), and nothing
+on the page can point the server at another address (#45).
 
 - **Sources.** A `SearchSource` has a name, says why it can't search now
   (`unavailable()`, e.g. "Search is off. Turn it on in Settings"), and
   searches. Each is given 15 seconds; one that fails or is late is listed in
-  `errors` and the others' results still show. Prowlarr is off until search
-  is turned on and 6.2 has it running; the Internet Archive (6.1a) is on
-  until 6.4 gives it a switch, so `GET /api/search` answers `503` with the
-  reasons only when every source is off (as in tests, which leave the
-  Internet Archive out).
+  `errors` and the others' results still show. Prowlarr is off until
+  `searchOn` is on and it is running; the Internet Archive (6.1a) follows
+  `archiveOn`, on by default. `GET /api/search` answers `503` with the
+  reasons only when every source is off, for example with search off and
+  the Internet Archive switched off too.
 - **The page (6.3).** `#search` is built for a phone held upright, since
   the TV has no keyboard. A result tile is as small as a closed torrent
   tile (4.6): the name on two lines at most, one line of size, seeds, age
@@ -1297,6 +1323,18 @@ box as is: the container's ports are the box's ports. With
 interfaces; `HOST` inside the container can't narrow that, so bind the
 published port instead (`127.0.0.1:1234:1234`) to keep it to one machine.
 
+Search (milestone M7) adds no listening port on the LAN: Prowlarr binds to
+`127.0.0.1` only, requires its API key, and the key stays in
+`DOWNLOAD_DIR/.prowlarr/state.json`, never in an answer to the page (#45).
+It does make the server reach out to more hosts: GitHub, to download and
+update Prowlarr (only `github.com` and its asset hosts, checked against the
+release's sha256); the sites ticked in Settings, which Prowlarr asks; and
+archive.org for the Internet Archive. A result is added by an id the server
+issued, so the page can't make the server fetch a URL of its choosing (#46);
+an Internet Archive `.torrent` is fetched only from `*.archive.org` over
+https. Like the rest of the API, search has no authentication (#12): anyone
+on the LAN can search, add results, tick sites and remove Prowlarr.
+
 `/api/torrents` and `/api/settings` have no authentication (Decision #12),
 so anyone on the LAN can also change or remove the disk limit. A torrent also makes
 the server contact hosts its adder chose: trackers (`tr=`, `announce`), web
@@ -1375,7 +1413,7 @@ design stays next to the code.
 | 41 | How to warn about files a Roku can't play | Decided | Mark them, don't convert them (converting live ran at about half real time on the owner's Mac). Guess from the file name, then use ffprobe's answer once the file is complete, if ffprobe is installed. Show it in the page for every video, and in DLNA only to a Roku (User-Agent), since VLC plays these files. See [Marking files for a Roku](#marking-files-for-a-roku) |
 | 42 | Streaming a folder of the user's own videos | Decided | `MEDIA_DIR`, off when unset; read-only, never inside or around `DOWNLOAD_DIR`; rescanned when asked, at most every 30 seconds, rather than watched; symbolic links skipped and files addressed by an id from the scan; set only by the environment, not in Settings. Listed on the page, in `/tv.m3u` and as a DLNA folder. Step 5.3. See [Your own media folder](#your-own-media-folder) |
 | 43 | How to read what's inside a torrent before it downloads | Decided | An own MKV/MP4 header reader in TypeScript, no new dependency, reading through WebTorrent's read streams (the first piece, and one near the end for an MP4 indexed there), answering in ffprobe's names so the Roku marks use it until ffprobe has read the whole file. Rejected: ffprobe on the stream URL (optional, and missing in Docker) and mediainfo.js (megabytes of WebAssembly). Warning colour only for what the file list makes certain; everything else plain facts, and "Couldn't check the video yet" after 60 seconds. Step 4.6. See [Looking inside a new torrent](#looking-inside-a-new-torrent) |
-| 44 | Where torrent search results come from | Decided | Prowlarr, which stream downloads, starts, stops, updates and configures out of sight, with indexers chosen in stream's Settings and one Search page in stream as the only place to search (owner, 28 Dec 26). Prowlarr (GPL-3.0) runs as a separate program and none of its code or site definitions is copied in, so stream stays ISC. The Internet Archive is a source of stream's own (step 6.1a), because archive.org answers Prowlarr's requests with 429 or stalls them. Rejected: our own engine reading Jackett/Cardigann site definitions (10 to 15 days, then daily site upkeep). Milestone M7; the 6.0 trial is done and step 6.1 built the search API. See [Searching for torrents](#searching-for-torrents) |
+| 44 | Where torrent search results come from | Decided | Prowlarr, which stream downloads, starts, stops, updates and configures out of sight, with indexers chosen in stream's Settings and one Search page in stream as the only place to search (owner, 28 Dec 26). Prowlarr (GPL-3.0) runs as a separate program and none of its code or site definitions is copied in, so stream stays ISC. The Internet Archive is a source of stream's own (step 6.1a), because archive.org answers Prowlarr's requests with 429 or stalls them. Rejected: our own engine reading Jackett/Cardigann site definitions (10 to 15 days, then daily site upkeep). Milestone M7; the 6.0 trial is done, steps 6.1 to 6.4 built search and 6.5 documented it, and 6.6 checks it on the owner's devices. See [Searching for torrents](#searching-for-torrents) |
 | 45 | How stream runs Prowlarr, and where its API key lives | Decided | Tried in the 6.0 trial on the owner's Intel Mac (Prowlarr 3.2.1). Downloaded only from Prowlarr's GitHub releases, checked against the release digest, into `DOWNLOAD_DIR/.prowlarr`, which Leftovers (#38) treats as ours and the disk limit (#36) doesn't count. Started as a child process, `Prowlarr -nobrowser -data=<dir>`, with `PROWLARR__SERVER__BINDADDRESS=127.0.0.1`, a key stream generates in `PROWLARR__AUTH__APIKEY`, and `PROWLARR__AUTH__METHOD=Basic` plus `PROWLARR__AUTH__REQUIRED=Enabled` (otherwise `/initialize.json` hands out the key). The key never reaches the page, and there is no setting for an indexer address |
 | 46 | Adding a search result without the server fetching URLs the page chose | Decided | Keeps #11 and #14. The page sends only a result id the server issued. For a Prowlarr result the server follows Prowlarr's own link on 127.0.0.1 to the magnet, or builds one from the info hash; those links carry Prowlarr's key, so they stay on the server. For an Internet Archive result it fetches the item's `.torrent` from archive.org only, capped at 10 MiB |
 | 47 | Prowlarr updating itself under stream | Decided | The 6.0 trial showed Prowlarr's updater stops every process named Prowlarr and restarts the new one detached from its parent. It is turned off (`PROWLARR__UPDATE__MECHANISM=External`, `PROWLARR__UPDATE__AUTOMATICALLY=False`); stream checks for a newer release when it starts, at most weekly, and swaps it in while Prowlarr is stopped |

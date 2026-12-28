@@ -30,8 +30,8 @@ export type VideoCheck =
   // Reading the header now.
   | 'checking'
   | 'done'
-  // Couldn't read it yet: the torrent is paused, or no peer sent the pieces
-  // in time. Never a warning: it says nothing about the file.
+  // Couldn't read it yet: the torrent is paused and the header's pieces
+  // aren't on disk, or no peer sent them in time. Never a warning: it says nothing about the file.
   | 'unknown'
   // A container this doesn't read yet, such as AVI; ffprobe fills it in once
   // the file is complete, when it is installed.
@@ -92,19 +92,56 @@ type Entry =
   | { state: 'done'; duration: number | null; streams: ProbedStream[] }
   | { state: 'unsupported' }
   // `whileIncomplete`: the file wasn't complete then, so it is worth reading
-  // again from disk once it is.
-  | { state: 'failed'; at: number; whileIncomplete: boolean };
+  // again from disk once it is. `whilePaused`: only what was on disk could be
+  // read, so it is worth trying again once the torrent runs.
+  | {
+      state: 'failed';
+      at: number;
+      whileIncomplete: boolean;
+      whilePaused: boolean;
+    };
+
+// Whether bytes `start` to `end` (inclusive) of `file` are verified on disk.
+// webtorrent@3 keeps the verified pieces in torrent.bitfield, which its
+// types leave out (as server/file-pieces.ts reads it).
+export function onDisk(
+  torrent: Pick<Torrent, 'pieceLength'>,
+  file: Pick<TorrentFile, 'done' | 'offset'>,
+  start: number,
+  end: number,
+): boolean {
+  if (file.done) return true;
+  const { pieceLength } = torrent;
+  const { bitfield } = torrent as {
+    bitfield?: { get(index: number): boolean } | null;
+  };
+  if (!bitfield || !pieceLength) return false;
+  const first = Math.floor((file.offset + start) / pieceLength);
+  const last = Math.floor((file.offset + end) / pieceLength);
+  for (let piece = first; piece <= last; piece++) {
+    if (!bitfield.get(piece)) return false;
+  }
+  return true;
+}
+
+export class NotOnDisk extends Error {}
 
 // Reads a byte range of a torrent's file. Every stream it opens is closed
 // when `signal` aborts, so a read that gave up stops asking for pieces.
+// With `available`, a range it says isn't on disk is refused (NotOnDisk)
+// rather than read, so nothing is fetched: for a paused torrent.
 export function torrentFileReader(
   file: Pick<TorrentFile, 'length' | 'createReadStream'>,
   signal: AbortSignal,
+  available?: (start: number, end: number) => boolean,
 ): ByteReader {
   return (start, length) =>
     new Promise((resolve, reject) => {
       const end = Math.min(start + length, file.length) - 1;
       if (end < start) return resolve(new Uint8Array(0));
+      if (available && !available(start, end)) {
+        return reject(new NotOnDisk('Not on disk'));
+      }
       const wanted = end - start + 1;
       // Both WebTorrent and the fake read to the end of the file when `end`
       // is 0, so a one-byte read at the start is cut here instead.
@@ -174,18 +211,19 @@ export class Inspector {
     if (
       entry?.state === 'failed' &&
       ((entry.whileIncomplete && file.done) ||
+        (entry.whilePaused && !torrent.paused) ||
         this.now() - entry.at >= this.retryMs)
     ) {
       entry = undefined;
     }
     if (!entry) {
-      // Paused: no piece would arrive. Checking existing data: WebTorrent
-      // can't read yet, and will in a moment.
-      if (torrent.paused) return this.unread(index, 'unknown');
+      // Checking existing data: WebTorrent can't read yet, and will in a
+      // moment.
       if (!torrent.ready) return this.unread(index, 'checking');
       entry = { state: 'checking' };
       this.entries.set(key, entry);
-      this.start(key, file);
+      // Paused: no piece would arrive, so only what is on disk is read.
+      this.start(key, file, torrent.paused ? torrent : undefined);
     }
     switch (entry.state) {
       case 'done':
@@ -233,7 +271,8 @@ export class Inspector {
       : this.unread(index, 'unsupported');
   }
 
-  private start(key: string, file: TorrentFile): void {
+  // With `paused`, reads only pieces already on disk.
+  private start(key: string, file: TorrentFile, paused?: Torrent): void {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     timer.unref?.();
@@ -241,7 +280,11 @@ export class Inspector {
     const job = (async () => {
       try {
         const header = await readMediaHeader(
-          torrentFileReader(file, controller.signal),
+          torrentFileReader(
+            file,
+            controller.signal,
+            paused && ((start, end) => onDisk(paused, file, start, end)),
+          ),
           file.length,
         );
         if (!header) {
@@ -262,6 +305,7 @@ export class Inspector {
           state: 'failed',
           at: this.now(),
           whileIncomplete: !wasDone,
+          whilePaused: paused !== undefined,
         });
       } finally {
         clearTimeout(timer);

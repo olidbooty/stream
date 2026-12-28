@@ -8,6 +8,8 @@ import { type KeepAwake, keepAwakeMiddleware } from './keep-awake.js';
 import { leftoversRouter } from './leftovers.js';
 import { MediaFolder, mediaRouter } from './media-folder.js';
 import type { SavedTorrent, SavedTorrents } from './saved-torrents.js';
+import { prowlarrSource, SearchResults, type SearchSource } from './search.js';
+import { searchRouter } from './search-api.js';
 import { activeDiskLimit, SettingsStore } from './settings.js';
 import { settingsRouter } from './settings-api.js';
 import { Inspector } from './torrent-inspect.js';
@@ -42,6 +44,9 @@ export interface AppOptions {
   mediaDir?: string;
   // Keeps the computer awake while a stream is being watched (macOS only).
   keepAwake?: KeepAwake;
+  // Step 6.1: where GET /api/search looks. Until stream runs Prowlarr (step
+  // 6.2), Prowlarr is the only source and it is always off.
+  searchSources?: readonly SearchSource[];
 }
 
 // Build the Express app without binding a port, so tests can drive it with supertest.
@@ -57,6 +62,7 @@ export function createApp({
   probe = new CodecProbe(),
   mediaDir,
   keepAwake,
+  searchSources = [prowlarrSource({ prowlarr: () => null })],
 }: AppOptions): Express {
   const app = express();
 
@@ -80,16 +86,23 @@ export function createApp({
     client,
     limit: () => activeDiskLimit(settings.get()),
   });
+  const torrents = torrentsRouter({
+    client,
+    downloadDir,
+    saved,
+    restore,
+    disk,
+    probe,
+    inspector: new Inspector({ probe }),
+  });
+  app.use('/api/torrents', torrents);
+  // Decision #46: a result is added by its id, through the same checks.
   app.use(
-    '/api/torrents',
-    torrentsRouter({
-      client,
-      downloadDir,
-      saved,
-      restore,
-      disk,
-      probe,
-      inspector: new Inspector({ probe }),
+    searchRouter({
+      sources: searchSources,
+      results: new SearchResults(),
+      add: torrents.add,
+      added: torrents.has,
     }),
   );
   app.use(settingsRouter({ settings, disk }));

@@ -64,6 +64,15 @@ machine's LAN addresses, so `server/tv-playlist.test.ts` sets `Host` with
 supertest's `.set()` and passes `createApp()` its own `lanAddresses`
 function rather than reading the real network interfaces.
 
+Search can't reach Prowlarr or an indexer from the sandbox (Decision #49),
+so `server/prowlarr.test.ts`, `server/search.test.ts` and
+`server/search-api.test.ts` answer from Prowlarr responses recorded on the
+owner's Mac in step 6.0, in `test/fixtures/prowlarr/` (its README says what
+each file is). They hand `Prowlarr` a fake `fetch` that returns the recorded
+search and, for its download links, the `301` to a magnet the trial saw.
+Record new responses the same way, on a real Prowlarr, and replace its API
+key with `REDACTED_KEY` before committing them.
+
 ## Client tests
 
 `client/src/main.tsx` is the entry point and runs as soon as it is imported,

@@ -1119,6 +1119,44 @@ already has, streamed next to the torrents (`server/media-folder.ts`):
   that could point the server at any folder would be a way to read any file
   it can.
 
+### Searching for torrents
+
+Milestone M7 (Decisions #44 to #49) puts one Search page in stream. Step 6.1
+built the server side: `server/prowlarr.ts` talks to the Prowlarr that
+stream will run on `127.0.0.1` (step 6.2), `server/search.ts` asks every
+source at once, and `server/search-api.ts` answers `GET /api/search` and
+`POST /api/search/add`.
+
+- **Sources.** A `SearchSource` has a name, says why it can't search now
+  (`unavailable()`, e.g. "Search is off. Turn it on in Settings"), and
+  searches. Each is given 15 seconds; one that fails or is late is listed in
+  `errors` and the others' results still show. Prowlarr is the only source
+  so far and, until 6.2 starts it, always off, so `GET /api/search` answers
+  `503`. The Internet Archive (6.1a) is the next.
+- **One Prowlarr request per search.** `GET /api/v1/search` asks every
+  indexer enabled in Prowlarr and answers one JSON list. `kind` maps to
+  Prowlarr's `type` (`search`, `movie` with category 2000, `tvsearch` with
+  5000); a season and episode go into the query as Prowlarr's
+  `{season:N}` and `{episode:N}` tokens, and braces the user typed are
+  removed so they can't add tokens of their own. The API key goes in the
+  `X-Api-Key` header, not the URL.
+- **Results by id (#46).** Each result gets a random 96-bit id and is kept
+  in memory for 30 minutes (at most 5,000 results, oldest dropped first).
+  The page only sees the title, size, seeders, leechers, date, source,
+  indexer and info hash. Prowlarr's links, which carry its API key, stay on
+  the server. Results with the same info hash from several indexers are
+  merged into the best seeded. `added` is matched by info hash against the
+  torrent list, including failed torrents.
+- **Adding.** `POST /api/search/add` takes only an id. For a Prowlarr result
+  the server uses, in order: a `magnet:` in `magnetUrl` or `guid` (TorrentsCSV
+  sends it in `guid`), then Prowlarr's own `magnetUrl` or `downloadUrl` when
+  it is on Prowlarr's address, following a redirect only to a `magnet:` and
+  reading a `.torrent` body only up to 10 MiB, then a magnet built from the
+  info hash. It then goes through the same add path as `POST /api/torrents`
+  (`torrentsRouter().add`): `filterSources()` (#11), the duplicate check,
+  the disk limit and saving for a restart. In the 6.0 trial every Prowlarr
+  link answered `301` to a magnet.
+
 ### Network exposure
 
 The server binds to `0.0.0.0`, so anyone on the LAN can add torrents and
@@ -1227,7 +1265,7 @@ design stays next to the code.
 | 41 | How to warn about files a Roku can't play | Decided | Mark them, don't convert them (converting live ran at about half real time on the owner's Mac). Guess from the file name, then use ffprobe's answer once the file is complete, if ffprobe is installed. Show it in the page for every video, and in DLNA only to a Roku (User-Agent), since VLC plays these files. See [Marking files for a Roku](#marking-files-for-a-roku) |
 | 42 | Streaming a folder of the user's own videos | Decided | `MEDIA_DIR`, off when unset; read-only, never inside or around `DOWNLOAD_DIR`; rescanned when asked, at most every 30 seconds, rather than watched; symbolic links skipped and files addressed by an id from the scan; set only by the environment, not in Settings. Listed on the page, in `/tv.m3u` and as a DLNA folder. Step 5.3. See [Your own media folder](#your-own-media-folder) |
 | 43 | How to read what's inside a torrent before it downloads | Decided | An own MKV/MP4 header reader in TypeScript, no new dependency, reading through WebTorrent's read streams (the first piece, and one near the end for an MP4 indexed there), answering in ffprobe's names so the Roku marks use it until ffprobe has read the whole file. Rejected: ffprobe on the stream URL (optional, and missing in Docker) and mediainfo.js (megabytes of WebAssembly). Warning colour only for what the file list makes certain; everything else plain facts, and "Couldn't check the video yet" after 60 seconds. Step 4.6. See [Looking inside a new torrent](#looking-inside-a-new-torrent) |
-| 44 | Where torrent search results come from | Decided | Prowlarr, which stream downloads, starts, stops, updates and configures out of sight, with indexers chosen in stream's Settings and one Search page in stream as the only place to search (owner, 28 Dec 26). Prowlarr (GPL-3.0) runs as a separate program and none of its code or site definitions is copied in, so stream stays ISC. The Internet Archive is a source of stream's own (step 6.1a), because archive.org answers Prowlarr's requests with 429 or stalls them. Rejected: our own engine reading Jackett/Cardigann site definitions (10 to 15 days, then daily site upkeep). Milestone M7; only the 6.0 trial is done, nothing is built yet |
+| 44 | Where torrent search results come from | Decided | Prowlarr, which stream downloads, starts, stops, updates and configures out of sight, with indexers chosen in stream's Settings and one Search page in stream as the only place to search (owner, 28 Dec 26). Prowlarr (GPL-3.0) runs as a separate program and none of its code or site definitions is copied in, so stream stays ISC. The Internet Archive is a source of stream's own (step 6.1a), because archive.org answers Prowlarr's requests with 429 or stalls them. Rejected: our own engine reading Jackett/Cardigann site definitions (10 to 15 days, then daily site upkeep). Milestone M7; the 6.0 trial is done and step 6.1 built the search API. See [Searching for torrents](#searching-for-torrents) |
 | 45 | How stream runs Prowlarr, and where its API key lives | Decided | Tried in the 6.0 trial on the owner's Intel Mac (Prowlarr 3.2.1). Downloaded only from Prowlarr's GitHub releases, checked against the release digest, into `DOWNLOAD_DIR/.prowlarr`, which Leftovers (#38) treats as ours and the disk limit (#36) doesn't count. Started as a child process, `Prowlarr -nobrowser -data=<dir>`, with `PROWLARR__SERVER__BINDADDRESS=127.0.0.1`, a key stream generates in `PROWLARR__AUTH__APIKEY`, and `PROWLARR__AUTH__METHOD=Basic` plus `PROWLARR__AUTH__REQUIRED=Enabled` (otherwise `/initialize.json` hands out the key). The key never reaches the page, and there is no setting for an indexer address |
 | 46 | Adding a search result without the server fetching URLs the page chose | Decided | Keeps #11 and #14. The page sends only a result id the server issued. For a Prowlarr result the server follows Prowlarr's own link on 127.0.0.1 to the magnet, or builds one from the info hash; those links carry Prowlarr's key, so they stay on the server. For an Internet Archive result it fetches the item's `.torrent` from archive.org only, capped at 10 MiB |
 | 47 | Prowlarr updating itself under stream | Decided | The 6.0 trial showed Prowlarr's updater stops every process named Prowlarr and restarts the new one detached from its parent. It is turned off (`PROWLARR__UPDATE__MECHANISM=External`, `PROWLARR__UPDATE__AUTOMATICALLY=False`); stream checks for a newer release when it starts, at most weekly, and swaps it in while Prowlarr is stopped |

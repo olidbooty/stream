@@ -191,7 +191,9 @@ export function magnetFromHash(release: ProwlarrRelease): string | null {
 }
 
 // The body as a .torrent, read up to the same cap as an upload.
-async function readTorrentFile(res: Response): Promise<Uint8Array | null> {
+export async function readTorrentFile(
+  res: Response,
+): Promise<Uint8Array | null> {
   const declared = Number(res.headers.get('content-length'));
   if (declared > MAX_TORRENT_FILE_BYTES || !res.body) {
     void res.body?.cancel();

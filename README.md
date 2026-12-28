@@ -50,6 +50,7 @@ over TCP, uTP and WebRTC. It is configured with environment variables:
 | `MDNS`         | `1`           | `0` stops the server answering to `stream.local` (mDNS on UDP `5353`). Not available when `HOST` is `127.0.0.1` |
 | `KEEP_AWAKE`   | `0`           | `1` (what `npm run start:keep-alive` sets) keeps a Mac from going to sleep while someone is watching, and for 10 minutes after the last bytes were sent (the display can still sleep). Does nothing on Linux, Windows or in Docker |
 | `DISK_LIMIT_GB` | none         | Starting disk limit for the torrents, in decimal GB (`50`, `1.5`). Only used until a limit is saved under Settings on the page, which then wins |
+| `SEARCH`       | `0`           | `1` starts with search on (step 6.2): stream downloads Prowlarr from its GitHub releases into `DOWNLOAD_DIR/.prowlarr` (about 100 MB, once) and runs it on `127.0.0.1`. Only used until `searchOn` is saved under Settings, which then wins. Needs a Mac or Linux on x64 or arm64 |
 | `MEDIA_DIR`    | none          | A folder of your own videos to stream next to the torrents, on the page, in `/tv.m3u` and over DLNA (step 5.3). Only ever read, never changed or deleted. Rescanned at most every 30 seconds, so new files show up within that. Off when unset, when it isn't a readable folder, or when it is inside `DOWNLOAD_DIR` or contains it (the startup log says why). Hidden files and symbolic links are skipped |
 
 The startup log shows the peer port, which kinds of peers the client can use
@@ -252,7 +253,8 @@ The page uses this API, and scripts can too:
 | `GET /api/media` | The media folder (step 5.3): `{"on": true, "videos": [...]}`, each video with `id`, `name`, `path` (relative to `MEDIA_DIR`), `length`, `media`, `sample`, `episode`, `title`, its `subtitles` as `{id, language}` and `roku`. `{"on": false, "videos": []}` without `MEDIA_DIR` |
 | `GET /api/media/files/:id/stream` | A media folder file's bytes, with `Range` like a torrent's. `404` for an unknown id or a file that has gone |
 | `GET /api/media/files/:id/subtitles.vtt` | A media folder `.srt` or `.vtt` file as WebVTT, like a torrent's. `400` for any other file |
-| `GET /api/search?q=...` | Search for torrents (step 6.1, Decision #44): `q` (up to 200 characters), `kind` `any` (default), `film` or `tv`, and for `tv` optional `season` and `episode`. Answers `{"results": [...], "errors": [...]}`, best seeded first, each result with `id`, `title`, `size`, `seeders`, `leechers`, `published`, `source`, `indexer`, `infoHash` and `added` (already in the list). A torrent found by several indexers is listed once. `errors` holds `{source, error}` for each source that failed or took over 15 seconds. `503` with `error` when no source can search: until stream runs Prowlarr itself (step 6.2), that is always |
+| `GET /api/search?q=...` | Search for torrents (step 6.1, Decision #44): `q` (up to 200 characters), `kind` `any` (default), `film` or `tv`, and for `tv` optional `season` and `episode`. Answers `{"results": [...], "errors": [...]}`, best seeded first, each result with `id`, `title`, `size`, `seeders`, `leechers`, `published`, `source`, `indexer`, `infoHash` and `added` (already in the list). A torrent found by several indexers is listed once. `errors` holds `{source, error}` for each source that failed or took over 15 seconds. `503` with `error` when no source can search, e.g. "Search is off. Turn it on in Settings" or "Search is starting, about a minute" |
+| `GET /api/prowlarr` | How the Prowlarr behind search is doing (step 6.2): `state` (`off`, `unsupported`, `installing`, `updating`, `starting`, `running` or `failed`), its `version`, download `progress` as `{received, total}` bytes while installing or updating, and `error` when it failed. Never its API key |
 | `POST /api/search/add` | Add a result by its `id` from the last 30 minutes, as JSON `{"id": "..."}`. Answers as `POST /api/torrents` does (`201`, `409`, `507`), plus `404` for an id it doesn't know or has forgotten and `502` when the source couldn't give the torrent. The page never sends a link (Decision #46) |
 | `GET /api/client` | Whether the torrent client is listening, its peer port and total speeds |
 | `GET /tv.m3u` | An M3U playlist for VLC: every video of every torrent with a file list, then the media folder's, samples left out, each with an absolute `...stream?play` URL. Named after the torrent, or after the file when a torrent has several videos. URLs use the host the playlist was fetched on, or the LAN address when that is `localhost`. `Cache-Control: no-store` |
@@ -348,7 +350,12 @@ curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
   -d '{"diskLimitOn": false}'                            # off, number kept
 curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
   -d '{"dlnaOn": false}'                                 # DLNA off (3.12)
+curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
+  -d '{"searchOn": true}'                                # search on (6.2)
 ```
+
+Turning search on downloads and starts Prowlarr; `GET /api/prowlarr` shows
+how far it got. Its switch on the Settings page comes in step 6.4.
 
 Files and folders in `DOWNLOAD_DIR` that no torrent owns, for example from a
 torrent removed while the server was down, are listed under Settings as
@@ -377,6 +384,8 @@ server/settings-api.ts    /api/settings
 server/search-api.ts      /api/search: search, and add a result by its id
 server/search.ts          asks every search source at once and keeps results by id
 server/prowlarr.ts        client for the Prowlarr that stream runs on 127.0.0.1
+server/prowlarr-runner.ts starts, stops and restarts that Prowlarr while search is on
+server/prowlarr-install.ts downloads Prowlarr from GitHub, checks its sha256, updates it
 server/disk-limit.ts      pauses downloads at the disk limit
 server/leftovers.ts       /api/leftovers: files in DOWNLOAD_DIR no torrent owns
 server/media-folder.ts    /api/media: the read-only MEDIA_DIR folder of your own videos

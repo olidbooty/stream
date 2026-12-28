@@ -73,6 +73,18 @@ search and, for its download links, the `301` to a magnet the trial saw.
 Record new responses the same way, on a real Prowlarr, and replace its API
 key with `REDACTED_KEY` before committing them.
 
+The sandbox can't download Prowlarr either, so `server/prowlarr-runner.test.ts`
+(step 6.2) runs a stand-in: a short Node program named `Prowlarr`, packed into
+a `.tar.gz` the way Prowlarr packs its releases (`Prowlarr/Prowlarr`), and
+served by a fake GitHub with its real sha256 as the digest. It answers
+`/ping` and `/api/v1/search`, checks the API key, and writes each start's
+arguments and `PROWLARR__` settings to `starts.jsonl` in its data folder. A
+file `mode` there holding `crash` or `hang` makes it exit at start or never
+answer `/ping`. The tests start real processes, so each picks a random port
+away from `9696` and stops its runner in `afterEach`. What only the real
+Prowlarr shows (its start on a Mac, macOS prompts, the release's folder
+layout) is checked on the owner's Mac in step 6.6.
+
 ## Client tests
 
 `client/src/main.tsx` is the entry point and runs as soon as it is imported,

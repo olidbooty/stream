@@ -73,6 +73,30 @@ describe('createApp', () => {
     keepAwake.stop();
   });
 
+  it('says how Prowlarr is doing, and that it is off without one', async () => {
+    const off = await request(app).get('/api/prowlarr');
+    expect(off.body).toEqual({
+      state: 'off',
+      version: null,
+      progress: null,
+      error: null,
+    });
+    const status = {
+      state: 'installing' as const,
+      version: null,
+      progress: { received: 10, total: 100 },
+      error: null,
+    };
+    const withProwlarr = createApp({
+      staticDir,
+      downloadDir: join(staticDir, 'downloads'),
+      client: client as unknown as WebTorrent,
+      prowlarr: { status: () => status },
+    });
+    const res = await request(withProwlarr).get('/api/prowlarr');
+    expect(res.body).toEqual(status);
+  });
+
   describe('GET /api/client', () => {
     it('reports a client that is not listening yet', async () => {
       const res = await request(app).get('/api/client');

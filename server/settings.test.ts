@@ -10,6 +10,7 @@ import {
   parseSettings,
   SETTINGS_FILE,
   SettingsStore,
+  searchEnabled,
 } from './settings.js';
 
 describe('dlnaEnabled', () => {
@@ -19,6 +20,33 @@ describe('dlnaEnabled', () => {
     expect(dlnaEnabled('1')).toBe(true);
     expect(dlnaEnabled('0')).toBe(false);
     expect(() => dlnaEnabled('yes')).toThrow('DLNA must be 1 or 0');
+  });
+});
+
+describe('search setting (step 6.2)', () => {
+  it('is off unless SEARCH=1', () => {
+    expect(searchEnabled(undefined)).toBe(false);
+    expect(searchEnabled('')).toBe(false);
+    expect(searchEnabled('0')).toBe(false);
+    expect(searchEnabled('1')).toBe(true);
+    expect(() => searchEnabled('yes')).toThrow('SEARCH must be 1 or 0');
+    expect(defaultSettings({}).searchOn).toBe(false);
+    expect(defaultSettings({ SEARCH: '1', DISK_LIMIT_GB: '5' }).searchOn).toBe(
+      true,
+    );
+  });
+
+  it('is changed on its own and must be a boolean', () => {
+    const current = defaultSettings({});
+    expect(parseSettings({ searchOn: true }, current)).toEqual({
+      ...current,
+      searchOn: true,
+    });
+    expect(
+      parseSettings({ dlnaOn: false }, { ...current, searchOn: true })
+        ?.searchOn,
+    ).toBe(true);
+    expect(parseSettings({ searchOn: 'yes' }, current)).toBeNull();
   });
 });
 
@@ -32,12 +60,18 @@ describe('defaultSettings, DLNA', () => {
 });
 
 describe('parseSettings, DLNA', () => {
-  const current = { diskLimitOn: true, diskLimit: 1000, dlnaOn: true };
+  const current = {
+    diskLimitOn: true,
+    diskLimit: 1000,
+    dlnaOn: true,
+    searchOn: false,
+  };
 
   it('turns DLNA off and on, keeping the disk limit', () => {
-    expect(parseSettings({ dlnaOn: false }, current)).toEqual({
+    expect(parseSettings({ dlnaOn: false, searchOn: false }, current)).toEqual({
       ...current,
       dlnaOn: false,
+      searchOn: false,
     });
     expect(parseSettings({ diskLimit: 2000 }, current)?.dlnaOn).toBe(true);
   });
@@ -59,8 +93,8 @@ describe('SettingsStore.onChange', () => {
     const store = new SettingsStore(dir);
     const seen: boolean[] = [];
     store.onChange((settings) => seen.push(settings.dlnaOn));
-    void store.set({ ...store.get(), dlnaOn: false });
-    void store.set({ ...store.get(), dlnaOn: true });
+    void store.set({ ...store.get(), dlnaOn: false, searchOn: false });
+    void store.set({ ...store.get(), dlnaOn: true, searchOn: false });
     expect(seen).toEqual([false, true]);
     await store.flush();
     rmSync(dir, { recursive: true, force: true });
@@ -73,16 +107,19 @@ describe('defaultSettings', () => {
       diskLimitOn: false,
       diskLimit: null,
       dlnaOn: true,
+      searchOn: false,
     });
     expect(defaultSettings({ DISK_LIMIT_GB: '' })).toEqual({
       diskLimitOn: false,
       diskLimit: null,
       dlnaOn: true,
+      searchOn: false,
     });
     expect(defaultSettings({ DISK_LIMIT_GB: '0' })).toEqual({
       diskLimitOn: false,
       diskLimit: null,
       dlnaOn: true,
+      searchOn: false,
     });
   });
 
@@ -91,11 +128,13 @@ describe('defaultSettings', () => {
       diskLimitOn: true,
       diskLimit: 50 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
     expect(defaultSettings({ DISK_LIMIT_GB: '1.5' })).toEqual({
       diskLimitOn: true,
       diskLimit: 1_500_000_000,
       dlnaOn: true,
+      searchOn: false,
     });
   });
 
@@ -109,21 +148,41 @@ describe('defaultSettings', () => {
 });
 
 describe('parseSettings', () => {
-  const current = { diskLimitOn: true, diskLimit: 5 * GB, dlnaOn: true };
+  const current = {
+    diskLimitOn: true,
+    diskLimit: 5 * GB,
+    dlnaOn: true,
+    searchOn: false,
+  };
 
   it('takes a limit in whole bytes, on or off', () => {
     expect(
       parseSettings(
-        { diskLimitOn: true, diskLimit: GB, dlnaOn: true },
+        { diskLimitOn: true, diskLimit: GB, dlnaOn: true, searchOn: false },
         current,
       ),
-    ).toEqual({ diskLimitOn: true, diskLimit: GB, dlnaOn: true });
+    ).toEqual({
+      diskLimitOn: true,
+      diskLimit: GB,
+      dlnaOn: true,
+      searchOn: false,
+    });
     expect(
       parseSettings(
-        { diskLimitOn: false, diskLimit: 2 * GB, dlnaOn: true },
+        {
+          diskLimitOn: false,
+          diskLimit: 2 * GB,
+          dlnaOn: true,
+          searchOn: false,
+        },
         current,
       ),
-    ).toEqual({ diskLimitOn: false, diskLimit: 2 * GB, dlnaOn: true });
+    ).toEqual({
+      diskLimitOn: false,
+      diskLimit: 2 * GB,
+      dlnaOn: true,
+      searchOn: false,
+    });
   });
 
   it('keeps the number when the limit is turned off', () => {
@@ -131,37 +190,60 @@ describe('parseSettings', () => {
       diskLimitOn: false,
       diskLimit: 5 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
     expect(
       parseSettings(
-        { diskLimitOn: false, diskLimit: null, dlnaOn: true },
+        { diskLimitOn: false, diskLimit: null, dlnaOn: true, searchOn: false },
         current,
       ),
-    ).toEqual({ diskLimitOn: false, diskLimit: 5 * GB, dlnaOn: true });
-    const off = { diskLimitOn: false, diskLimit: 5 * GB, dlnaOn: true };
+    ).toEqual({
+      diskLimitOn: false,
+      diskLimit: 5 * GB,
+      dlnaOn: true,
+      searchOn: false,
+    });
+    const off = {
+      diskLimitOn: false,
+      diskLimit: 5 * GB,
+      dlnaOn: true,
+      searchOn: false,
+    };
     expect(parseSettings({ diskLimitOn: true }, off)).toEqual(current);
   });
 
   it('reads a diskLimit on its own as before the switch', () => {
-    const off = { diskLimitOn: false, diskLimit: null, dlnaOn: true };
+    const off = {
+      diskLimitOn: false,
+      diskLimit: null,
+      dlnaOn: true,
+      searchOn: false,
+    };
     expect(parseSettings({ diskLimit: GB }, off)).toEqual({
       diskLimitOn: true,
       diskLimit: GB,
       dlnaOn: true,
+      searchOn: false,
     });
     expect(parseSettings({ diskLimit: null }, current)).toEqual({
       diskLimitOn: false,
       diskLimit: 5 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
   });
 
   it('refuses to turn the limit on without a number', () => {
-    const none = { diskLimitOn: false, diskLimit: null, dlnaOn: true };
+    const none = {
+      diskLimitOn: false,
+      diskLimit: null,
+      dlnaOn: true,
+      searchOn: false,
+    };
     expect(parseSettings({ diskLimitOn: true }, none)).toBeNull();
     expect(
       parseSettings(
-        { diskLimitOn: true, diskLimit: null, dlnaOn: true },
+        { diskLimitOn: true, diskLimit: null, dlnaOn: true, searchOn: false },
         current,
       ),
     ).toBeNull();
@@ -171,7 +253,12 @@ describe('parseSettings', () => {
   it('applies the number only while the limit is on', () => {
     expect(activeDiskLimit(current)).toBe(5 * GB);
     expect(
-      activeDiskLimit({ diskLimitOn: false, diskLimit: 5 * GB, dlnaOn: true }),
+      activeDiskLimit({
+        diskLimitOn: false,
+        diskLimit: 5 * GB,
+        dlnaOn: true,
+        searchOn: false,
+      }),
     ).toBe(null);
   });
 
@@ -185,11 +272,16 @@ describe('parseSettings', () => {
       null,
       [],
       'big',
-      { diskLimitOn: true, diskLimit: 0, dlnaOn: true },
-      { diskLimitOn: true, diskLimit: -1, dlnaOn: true },
-      { diskLimitOn: true, diskLimit: 1.5, dlnaOn: true },
-      { diskLimitOn: true, diskLimit: '100', dlnaOn: true },
-      { diskLimitOn: true, diskLimit: Number.MAX_VALUE, dlnaOn: true },
+      { diskLimitOn: true, diskLimit: 0, dlnaOn: true, searchOn: false },
+      { diskLimitOn: true, diskLimit: -1, dlnaOn: true, searchOn: false },
+      { diskLimitOn: true, diskLimit: 1.5, dlnaOn: true, searchOn: false },
+      { diskLimitOn: true, diskLimit: '100', dlnaOn: true, searchOn: false },
+      {
+        diskLimitOn: true,
+        diskLimit: Number.MAX_VALUE,
+        dlnaOn: true,
+        searchOn: false,
+      },
     ]) {
       expect(parseSettings(body, current)).toBeNull();
     }
@@ -214,37 +306,48 @@ describe('SettingsStore', () => {
       diskLimitOn: true,
       diskLimit: 7 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
     expect(await store.load()).toEqual({
       diskLimitOn: true,
       diskLimit: 7 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
   });
 
   it('saves a change in DOWNLOAD_DIR and reads it back on the next start', async () => {
     const store = new SettingsStore(downloadDir);
-    await store.set({ diskLimitOn: true, diskLimit: 2 * GB, dlnaOn: true });
+    await store.set({
+      diskLimitOn: true,
+      diskLimit: 2 * GB,
+      dlnaOn: true,
+      searchOn: false,
+    });
     expect(store.get()).toEqual({
       diskLimitOn: true,
       diskLimit: 2 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
     expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({
       diskLimitOn: true,
       diskLimit: 2 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
 
     const next = new SettingsStore(downloadDir, {
       diskLimitOn: true,
       diskLimit: 9 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
     expect(await next.load()).toEqual({
       diskLimitOn: true,
       diskLimit: 2 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
   });
 
@@ -253,24 +356,37 @@ describe('SettingsStore', () => {
       diskLimitOn: false,
       diskLimit: null,
       dlnaOn: true,
+      searchOn: false,
     });
     const next = new SettingsStore(downloadDir, {
       diskLimitOn: true,
       diskLimit: 9 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
     expect((await next.load()).diskLimitOn).toBe(false);
   });
 
   it('applies the last of several quick changes', async () => {
     const store = new SettingsStore(downloadDir);
-    void store.set({ diskLimitOn: true, diskLimit: GB, dlnaOn: true });
-    void store.set({ diskLimitOn: true, diskLimit: 3 * GB, dlnaOn: true });
+    void store.set({
+      diskLimitOn: true,
+      diskLimit: GB,
+      dlnaOn: true,
+      searchOn: false,
+    });
+    void store.set({
+      diskLimitOn: true,
+      diskLimit: 3 * GB,
+      dlnaOn: true,
+      searchOn: false,
+    });
     await store.flush();
     expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({
       diskLimitOn: true,
       diskLimit: 3 * GB,
       dlnaOn: true,
+      searchOn: false,
     });
   });
 
@@ -282,11 +398,13 @@ describe('SettingsStore', () => {
         diskLimitOn: true,
         diskLimit: GB,
         dlnaOn: true,
+        searchOn: false,
       });
       expect(await store.load()).toEqual({
         diskLimitOn: true,
         diskLimit: GB,
         dlnaOn: true,
+        searchOn: false,
       });
       expect(readFileSync(settingsPath(), 'utf8')).toBe(text);
     }

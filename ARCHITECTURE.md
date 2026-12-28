@@ -1123,7 +1123,7 @@ already has, streamed next to the torrents (`server/media-folder.ts`):
 
 Milestone M7 (Decisions #44 to #49) puts one Search page in stream. Step 6.1
 built the server side: `server/prowlarr.ts` talks to the Prowlarr that
-stream will run on `127.0.0.1` (step 6.2), `server/search.ts` asks every
+stream runs on `127.0.0.1` (step 6.2, below), `server/search.ts` asks every
 source at once, and `server/search-api.ts` answers `GET /api/search` and
 `POST /api/search/add`.
 
@@ -1131,8 +1131,8 @@ source at once, and `server/search-api.ts` answers `GET /api/search` and
   (`unavailable()`, e.g. "Search is off. Turn it on in Settings"), and
   searches. Each is given 15 seconds; one that fails or is late is listed in
   `errors` and the others' results still show. Prowlarr is the only source
-  so far and, until 6.2 starts it, always off, so `GET /api/search` answers
-  `503`. The Internet Archive (6.1a) is the next.
+  so far; while it isn't running, `GET /api/search` answers `503` with the
+  reason. The Internet Archive (6.1a) is the next.
 - **One Prowlarr request per search.** `GET /api/v1/search` asks every
   indexer enabled in Prowlarr and answers one JSON list. `kind` maps to
   Prowlarr's `type` (`search`, `movie` with category 2000, `tvsearch` with
@@ -1156,6 +1156,46 @@ source at once, and `server/search-api.ts` answers `GET /api/search` and
   (`torrentsRouter().add`): `filterSources()` (#11), the duplicate check,
   the disk limit and saving for a restart. In the 6.0 trial every Prowlarr
   link answered `301` to a magnet.
+
+### Running Prowlarr (step 6.2)
+
+`server/prowlarr-runner.ts` and `server/prowlarr-install.ts` run the
+Prowlarr behind search while the `searchOn` setting is on (off by default,
+`SEARCH=1` to start with it on), with the settings the 6.0 trial found
+(Decisions #45, #47). Everything lives in `DOWNLOAD_DIR/.prowlarr`: `app/`
+(the unpacked release), `data/` (Prowlarr's own data folder), `state.json`
+(installed version, API key, last update check) and `running.json` (the PID).
+Leftovers never lists the folder, and the disk limit doesn't count it, as it
+only counts torrents.
+
+- **Install and update.** On the first start, and at most once every 7 days,
+  stream asks GitHub's releases API for Prowlarr's latest release and picks
+  `Prowlarr.master.<version>.<osx|linux>-core-<x64|arm64>.tar.gz`. The
+  download is followed only to `github.com` and GitHub's asset hosts, over
+  https, up to 400 MB, and is used only if its sha256 matches the `digest`
+  GitHub lists; a release with no digest is refused. It is unpacked with
+  `tar` into `app.new` and swapped in while Prowlarr is stopped, so a failed
+  update keeps the old build running. If GitHub doesn't answer, the
+  installed build starts anyway.
+- **Start.** `Prowlarr -nobrowser -data=<dir>` as a child process, on
+  `127.0.0.1` port `9696` or the next free one, with
+  `PROWLARR__AUTH__APIKEY` (32 hex characters stream generated once and keeps
+  in `state.json`), `PROWLARR__AUTH__METHOD=Basic` and
+  `PROWLARR__AUTH__REQUIRED=Enabled` (so `/initialize.json` doesn't hand out
+  the key), and its updater off (`PROWLARR__UPDATE__MECHANISM=External`,
+  `PROWLARR__UPDATE__AUTOMATICALLY=False`). It counts as running once
+  `/ping` answers, within 60 seconds; until then search says "Search is
+  starting".
+- **Stop and crashes.** Turning search off or stopping stream sends
+  `SIGTERM`, then `SIGKILL` after 5 seconds. If it dies on its own it is
+  restarted up to 3 times (a run of 10 minutes starts a new count), then left
+  stopped with its last line of output as the error, shown by
+  `GET /api/prowlarr` and the search error. A stream killed with `kill -9`
+  leaves Prowlarr running; the next start reads `running.json` and stops
+  that PID first, but only if its command line has this `-data=` folder.
+- **Where it can't run.** Windows and 32-bit machines have no build stream
+  uses: search shows "Search isn't available on this computer". Docker is
+  step 6.7.
 
 ### Network exposure
 

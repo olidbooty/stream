@@ -72,6 +72,8 @@ describe('leftover files', () => {
     mkdirSync(join(downloadDir, 'Empty'));
     write('.torrents/x.json', 10);
     write('.settings.json', 10);
+    mkdirSync(join(downloadDir, '.prowlarr', 'app'), { recursive: true });
+    write('.prowlarr/state.json', 10);
 
     const body = await list();
     expect(body.pending).toBe(false);

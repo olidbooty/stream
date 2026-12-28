@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ARCHIVE_ROWS,
@@ -7,6 +8,7 @@ import {
   titleWords,
   USER_AGENT,
 } from './internet-archive.js';
+import { selectMedia } from './media.js';
 import type { SearchQuery } from './prowlarr.js';
 import { SearchResults, search } from './search.js';
 
@@ -183,7 +185,7 @@ describe('InternetArchive', () => {
             status: 302,
             headers: {
               Location:
-                'https://ia800300.us.archive.org/1/items/sintel/sintel_archive.torrent',
+                'https://dn710704.ca.archive.org/0/items/sintel/sintel_archive.torrent',
             },
           });
         }
@@ -196,7 +198,7 @@ describe('InternetArchive', () => {
       const urls = fetch.mock.calls.map(([url]) => String(url));
       expect(urls).toEqual([
         'https://archive.org/download/sintel/sintel_archive.torrent',
-        'https://ia800300.us.archive.org/1/items/sintel/sintel_archive.torrent',
+        'https://dn710704.ca.archive.org/0/items/sintel/sintel_archive.torrent',
       ]);
       for (const [, init] of fetch.mock.calls as unknown as FetchArgs[]) {
         expect(init.redirect).toBe('manual');
@@ -333,5 +335,74 @@ describe('internetArchiveSource', () => {
       'The Internet Archive is off. Turn it on in Settings',
     );
     expect(internetArchiveSource().unavailable()).toBeNull();
+  });
+});
+
+// Real answers from archive.org (test/fixtures/internet-archive).
+const fixture = (name: string): unknown =>
+  JSON.parse(
+    readFileSync(
+      new URL(`../test/fixtures/internet-archive/${name}`, import.meta.url),
+      'utf8',
+    ),
+  );
+
+describe('recorded from archive.org', () => {
+  it('reads a real search answer', async () => {
+    const { archive } = fake(() =>
+      Response.json(fixture('search-night-of-the-living-dead.json')),
+    );
+    const hits = await archive.search(QUERY);
+    expect(hits).toHaveLength(5);
+    expect(hits[2]).toMatchObject({
+      title: 'Night of the Living Dead',
+      size: 5003733941,
+      published: '2007-04-23T23:34:45.000Z',
+      infoHash: '6bc1af23a17fd62156ab2f0e41d3c86769c2c66c',
+      webSeeded: true,
+    });
+    expect(hits.every((hit) => hit.infoHash)).toBe(true);
+  });
+
+  // Decision #19: an item holds its original and archive.org's derived
+  // copies side by side, and the torrent lists them all.
+  describe('main-file choice on items with derived copies', () => {
+    type ItemFile = { name: string; source: string; size: number };
+    const items = fixture('item-files.json') as Record<string, ItemFile[]>;
+    const select = (id: string) => {
+      const files = (items[id] ?? []).map((file, index) => ({
+        index,
+        name: file.name,
+        path: `${id}/${file.name}`,
+        length: file.size,
+      }));
+      const selection = selectMedia(files);
+      const name = (index: number | null) =>
+        index === null ? null : files[index]?.name;
+      return {
+        main: name(selection.mainFile),
+        mainSized: selection.videos.slice(0, selection.mainVideos).map(name),
+      };
+    };
+
+    it('plays the derived h.264 .mp4 over an MPEG-2 original', () => {
+      // 598 MB against 1,408 MB: over a third, so main-sized, and it plays
+      // in a browser. The 512kb .mp4 and the .ogv are smaller, so extras.
+      expect(select('NightOfTheLivingDead-MPEG')).toEqual({
+        main: 'NightOfTheLivingDead.mp4',
+        mainSized: ['NightOfTheLivingDead.mp4', 'NightOfTheLivingDead.mpg'],
+      });
+    });
+
+    it('lists several originals as main-sized and leaves the .ogv copies out', () => {
+      expect(select('Night_Of_The_Living_Dead_raw_HD_WS')).toEqual({
+        main: 'NightOfTheLivingDeadRawUnrestored.mp4',
+        mainSized: [
+          'NightOfTheLivingDeadRawUnrestored.mp4',
+          'NightOfTheLivingDeadRemasteredHD.mp4',
+          'NightOfTheLivingDeadWSInternationalPrint.mp4',
+        ],
+      });
+    });
   });
 });

@@ -16,6 +16,7 @@ const UNDER: SettingsInfo = {
   diskLimitOn: true,
   diskLimit: 50 * GB,
   dlnaOn: true,
+  searchOn: false,
   diskUsed: 12 * GB,
   diskLimitReached: false,
 };
@@ -179,6 +180,7 @@ describe('settingsPanel', () => {
       diskLimitOn: false,
       diskLimit: null,
       dlnaOn: true,
+      searchOn: false,
     }));
     await panel.load();
     limitOn.checked = true;

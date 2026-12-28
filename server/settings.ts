@@ -20,12 +20,16 @@ export interface Settings {
   // Step 3.12: whether the DLNA server lists the torrents in VLC's Local
   // network.
   dlnaOn: boolean;
+  // Step 6.2: whether stream runs Prowlarr for search. Off until turned on,
+  // as turning it on downloads Prowlarr (about 100 MB).
+  searchOn: boolean;
 }
 
 export const NO_SETTINGS: Settings = {
   diskLimitOn: false,
   diskLimit: null,
   dlnaOn: true,
+  searchOn: false,
 };
 
 // The limit DiskLimit enforces: the number while it is on, otherwise none.
@@ -36,7 +40,9 @@ export function activeDiskLimit({
   return diskLimitOn ? diskLimit : null;
 }
 
-export type SettingsEnv = Partial<Record<'DISK_LIMIT_GB' | 'DLNA', string>>;
+export type SettingsEnv = Partial<
+  Record<'DISK_LIMIT_GB' | 'DLNA' | 'SEARCH', string>
+>;
 
 // DLNA=0 starts with the DLNA server off; it is on by default.
 export function dlnaEnabled(value: string | undefined): boolean {
@@ -45,13 +51,21 @@ export function dlnaEnabled(value: string | undefined): boolean {
   throw new Error(`DLNA must be 1 or 0, got "${value}"`);
 }
 
-// What applies until a setting is saved: DISK_LIMIT_GB, or no limit, and
-// DLNA.
+// SEARCH=1 starts with search on; it is off by default.
+export function searchEnabled(value: string | undefined): boolean {
+  if (value === undefined || value === '' || value === '0') return false;
+  if (value === '1') return true;
+  throw new Error(`SEARCH must be 1 or 0, got "${value}"`);
+}
+
+// What applies until a setting is saved: DISK_LIMIT_GB, or no limit, DLNA
+// and SEARCH.
 export function defaultSettings(env: SettingsEnv = process.env): Settings {
   const dlnaOn = dlnaEnabled(env.DLNA);
+  const searchOn = searchEnabled(env.SEARCH);
   const value = env.DISK_LIMIT_GB;
   if (value === undefined || value === '' || value === '0') {
-    return { ...NO_SETTINGS, dlnaOn };
+    return { ...NO_SETTINGS, dlnaOn, searchOn };
   }
   const gb = Number(value);
   if (!Number.isFinite(gb) || gb <= 0) {
@@ -59,7 +73,12 @@ export function defaultSettings(env: SettingsEnv = process.env): Settings {
       `DISK_LIMIT_GB must be a number of gigabytes above 0, got "${value}"`,
     );
   }
-  return { diskLimitOn: true, diskLimit: Math.round(gb * GB), dlnaOn };
+  return {
+    diskLimitOn: true,
+    diskLimit: Math.round(gb * GB),
+    dlnaOn,
+    searchOn,
+  };
 }
 
 function isDiskLimit(value: unknown): value is Settings['diskLimit'] {
@@ -91,11 +110,14 @@ export function parseSettings(
   if (diskLimitOn && diskLimit === null) return null;
   const dlnaOn = 'dlnaOn' in fields ? fields.dlnaOn : current.dlnaOn;
   if (typeof dlnaOn !== 'boolean') return null;
+  const searchOn = 'searchOn' in fields ? fields.searchOn : current.searchOn;
+  if (typeof searchOn !== 'boolean') return null;
   // Turning it off with null keeps the number for when it is turned on.
   return {
     diskLimitOn,
     diskLimit: diskLimit ?? (diskLimitOn ? null : current.diskLimit),
     dlnaOn,
+    searchOn,
   };
 }
 

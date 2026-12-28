@@ -1,4 +1,5 @@
 import { hostname } from 'node:os';
+import { join } from 'node:path';
 import { createApp } from './app.js';
 import { type DeviceInfo, deviceName, deviceUuid } from './dlna.js';
 import { internetArchiveSource } from './internet-archive.js';
@@ -6,8 +7,10 @@ import { caffeinate, KeepAwake, keepAwakeEnabled } from './keep-awake.js';
 import { MdnsResponder, mdnsEnabled } from './mdns.js';
 import { mediaDirFrom, scanFolder } from './media-folder.js';
 import { lanAddresses, lanInterfaces } from './network.js';
+import { PROWLARR_DIR, ProwlarrRunner } from './prowlarr-runner.js';
 import { qrCode } from './qr-code.js';
 import { SavedTorrents } from './saved-torrents.js';
+import { prowlarrSource } from './search.js';
 import {
   activeDiskLimit,
   defaultSettings,
@@ -55,6 +58,11 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
       `media folder ${mediaDir}: ${found.length} video and subtitle file${found.length === 1 ? '' : 's'} (read only, rescanned every 30 seconds)`,
     );
   }
+
+  // Step 6.2: the Prowlarr behind search, started while search is on.
+  const prowlarr = new ProwlarrRunner({
+    dir: join(config.downloadDir, PROWLARR_DIR),
+  });
 
   const client = createTorrentClient({ ...config, webrtc });
 
@@ -113,6 +121,13 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     settings,
     mediaDir,
     keepAwake,
+    searchSources: [
+      prowlarrSource({
+        prowlarr: () => prowlarr.client(),
+        reason: () => prowlarr.reason(),
+      }),
+    ],
+    prowlarr,
     archiveSource: internetArchiveSource(),
   });
   let ssdp: SsdpServer | undefined;
@@ -188,6 +203,18 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     }
   });
 
+  // The search setting starts and stops Prowlarr.
+  let searchApplied: boolean | undefined;
+  const applySearch = ({ searchOn }: { searchOn: boolean }) => {
+    if (searchOn === searchApplied) return;
+    searchApplied = searchOn;
+    if (searchOn)
+      console.log('search on: starting Prowlarr (turn it off in Settings)');
+    void prowlarr.setOn(searchOn);
+  };
+  applySearch(settings.get());
+  settings.onChange(applySearch);
+
   let shuttingDown = false;
 
   // Stop announcing to trackers and the DHT before exiting. A second signal exits at once.
@@ -199,6 +226,7 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     server.closeAllConnections();
     keepAwake?.stop();
     try {
+      await prowlarr.stop();
       // Tells players on the network the server is gone.
       await ssdp?.stop();
       await mdns?.stop();

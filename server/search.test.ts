@@ -10,6 +10,7 @@ import {
   prowlarrHit,
   prowlarrSource,
   RESULT_TTL_MS,
+  rokuIssuesFromTitle,
   SearchResults,
   type SearchSource,
   type SourceHit,
@@ -172,6 +173,22 @@ describe('search', () => {
     expect(results.map((r) => r.added)).toEqual([true, false]);
   });
 
+  it("marks what a Roku probably can't play from the title", async () => {
+    const { results } = await search(
+      QUERY,
+      options([
+        source('A', async () => [
+          hit({ title: 'Film.2026.1080p.x265.DTS-GRP', seeders: 2 }),
+          hit({ title: 'Film.2026.1080p.x264.AAC-GRP' }),
+        ]),
+      ]),
+    );
+    expect(results.map((r) => r.roku)).toEqual([
+      ['HEVC video', 'DTS audio'],
+      [],
+    ]);
+  });
+
   it('still lists the other sources when one fails or is off', async () => {
     const { results, errors } = await search(
       QUERY,
@@ -229,5 +246,14 @@ describe('SearchResults', () => {
 
   it('answers nothing for an id it never gave', () => {
     expect(new SearchResults().get('nope')).toBeUndefined();
+  });
+});
+
+describe('rokuIssuesFromTitle', () => {
+  it('reads tags only, since a title names no file type', () => {
+    expect(rokuIssuesFromTitle('Show S01 1080p WEB-DL DDP5.1 H.264')).toEqual([
+      'Dolby Digital audio',
+    ]);
+    expect(rokuIssuesFromTitle('Some Film (1950)')).toEqual([]);
   });
 });

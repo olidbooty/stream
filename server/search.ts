@@ -5,6 +5,7 @@ import type {
   SearchQuery,
   TorrentInput,
 } from './prowlarr.js';
+import { rokuIssuesFromName } from './roku.js';
 
 // Step 6.1: one search asks every source at once and merges what they find
 // (Decision #44). Prowlarr is the first source; the Internet Archive (6.1a)
@@ -29,6 +30,9 @@ export interface SearchResult {
   infoHash: string | null;
   // True when a torrent with this info hash is in the list already.
   added: boolean;
+  // Step 6.3: what a Roku probably can't play, guessed from the name like a
+  // file's (4.2c), e.g. ["HEVC video"]. Empty when the name says nothing.
+  roku: string[];
 }
 
 // What a source finds, before the server gives it an id.
@@ -73,6 +77,12 @@ export interface SearchAnswer {
 }
 
 const INFO_HASH = /^[0-9a-f]{40}$/i;
+
+// A release title names no file, so only its tags count: the container
+// isn't known until the torrent's file list arrives.
+export function rokuIssuesFromTitle(title: string): string[] {
+  return rokuIssuesFromName(`${title}.mkv`);
+}
 
 function count(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -244,6 +254,7 @@ export async function search(
         indexer: hit.indexer,
         infoHash: hit.infoHash,
         added: hit.infoHash ? added(hit.infoHash) : false,
+        roku: rokuIssuesFromTitle(hit.title),
       };
       const same = hit.infoHash ? byHash.get(hit.infoHash) : undefined;
       if (same && compareResults(same, result) <= 0) continue;

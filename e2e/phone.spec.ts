@@ -121,3 +121,79 @@ test('the page and the player fit a phone screen', async ({ page }) => {
     ).toBeLessThanOrEqual(Math.ceil(box.x + box.width));
   }
 });
+
+// Step 6.3: the search page on a phone. The cloud can't reach Prowlarr
+// (Decision #49), so the page's two requests are answered here.
+test('the search page fits a phone screen and Add goes to the list', async ({
+  page,
+}) => {
+  const results = [
+    {
+      id: 'r1',
+      title: 'Made.Up.Film.2026.2160p.UHD.BluRay.x265.10bit.DTS-HD.MA.5.1-GRP',
+      size: 18_700_000_000,
+      seeders: 48,
+      leechers: 60,
+      published: '2026-11-30T09:00:00Z',
+      source: 'Prowlarr',
+      indexer: 'A Rather Long Indexer Name',
+      infoHash: 'b'.repeat(40),
+      added: false,
+      roku: ['HEVC video', 'DTS audio'],
+    },
+  ];
+  let searched = '';
+  await page.route('**/api/search?*', (route) => {
+    searched = new URL(route.request().url()).search;
+    return route.fulfill({ json: { results, errors: [] } });
+  });
+  const added: unknown[] = [];
+  await page.route('**/api/search/add', (route) => {
+    added.push(route.request().postDataJSON());
+    // Refused the first time, added the second.
+    return added.length === 1
+      ? route.fulfill({
+          status: 409,
+          json: { error: 'This torrent has already been added' },
+        })
+      : route.fulfill({ status: 201, json: { infoHash: 'b'.repeat(40) } });
+  });
+
+  await page.goto('/');
+  const help = page.getByRole('dialog');
+  if (await help.isVisible()) {
+    await help.getByRole('button', { name: 'Close' }).click();
+  }
+  await page.getByRole('link', { name: 'Search', exact: true }).click();
+  await expect(page).toHaveURL(/#search$/);
+  await page.getByRole('radio', { name: 'TV' }).check();
+  await page
+    .getByRole('searchbox', { name: 'Search for' })
+    .fill('made up show');
+  await page.getByLabel('Season').fill('2');
+  await page.getByRole('searchbox', { name: 'Search for' }).press('Enter');
+  const tile = page.locator('.search-result');
+  await expect(tile).toHaveCount(1);
+  expect(searched).toBe('?q=made+up+show&kind=tv&season=2');
+  await expectNoSidewaysScroll(page);
+  await tile
+    .getByRole('button', { name: 'Show more about this result' })
+    .click();
+  await expect(tile).toContainText('Not for Roku: HEVC video, DTS audio');
+  await expectNoSidewaysScroll(page);
+
+  // The server's refusal shows on the tile and the page stays put.
+  await tile.getByRole('button', { name: 'Add' }).click();
+  await expect(tile.getByRole('alert')).toHaveText(
+    'This torrent has already been added',
+  );
+  expect(added).toEqual([{ id: 'r1' }]);
+  await expect(page).toHaveURL(/#search$/);
+
+  // Added: the page goes back to the torrent list.
+  await tile.getByRole('button', { name: 'Add' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Add a torrent' }),
+  ).toBeVisible();
+  expect(page.url()).not.toContain('#search');
+});

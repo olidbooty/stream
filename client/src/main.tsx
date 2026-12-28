@@ -7,10 +7,13 @@ import { STATUS_MESSAGES, startLiveUpdates } from './live-updates.js';
 import { mediaList } from './media-list.js';
 import { createPlayer } from './player.js';
 import {
+  isSearchRoute,
   isSettingsRoute,
   parsePlayRoute,
+  SEARCH_HREF,
   SETTINGS_HREF,
 } from './player-route.js';
+import { searchPage } from './search-page.js';
 import { diskFullMessage, settingsPanel } from './settings-panel.js';
 import { torrentForm } from './torrent-form.js';
 import { torrentList } from './torrent-list.js';
@@ -47,6 +50,15 @@ const media = mediaList({ api });
 const player = createPlayer({ api, storage: storageOrNull() });
 const form = torrentForm({ api, onAdded: () => void refresh() });
 const tv = tvPlaylist({ api, clipboard: navigator.clipboard });
+// Step 6.3: an added result shows in the list straight away, where 4.6
+// tells what is inside it.
+const search = searchPage({
+  api,
+  onAdded: () => {
+    void refresh();
+    location.hash = '';
+  },
+});
 const settings = settingsPanel({
   api,
   confirm: (message) =>
@@ -72,6 +84,9 @@ function draw(): void {
     <>
       <h1>stream</h1>
       <div class="page-header__actions">
+        <LinkButton href={SEARCH_HREF} hidden={!listShown}>
+          Search
+        </LinkButton>
         <LinkButton href={SETTINGS_HREF} hidden={!listShown}>
           Settings
         </LinkButton>
@@ -94,6 +109,10 @@ const back = el('div');
 render(<LinkButton href="#">Back to torrents</LinkButton>, back);
 const settingsPage = el('div', { className: 'settings-page' });
 settingsPage.append(back, tv.element, settings.element);
+const searchBack = el('div');
+render(<LinkButton href="#">Back to torrents</LinkButton>, searchBack);
+const searchView = el('div', { className: 'search-page' });
+searchView.append(searchBack, search.element);
 
 app.replaceChildren(
   header,
@@ -103,17 +122,19 @@ app.replaceChildren(
   list.element,
   media.element,
   settingsPage,
+  searchView,
   player.element,
 );
 draw();
 
-// Three views: the list, the player at #play/<infoHash>/<index>, or the
-// settings page at #settings. The live list keeps running under the other
-// two; the player shows its stats.
+// Four views: the list, the player at #play/<infoHash>/<index>, the
+// settings page at #settings or the search page at #search. The live list
+// keeps running under the others; the player shows its stats.
 function route(): void {
   const play = parsePlayRoute(location.hash);
   const settingsShown = !play && isSettingsRoute(location.hash);
-  listShown = !play && !settingsShown;
+  const searchShown = !play && isSearchRoute(location.hash);
+  listShown = !play && !settingsShown && !searchShown;
   form.hidden = !listShown;
   list.element.hidden = !listShown;
   // Hidden too while the server has no media folder.
@@ -125,6 +146,8 @@ function route(): void {
   }
   draw();
   settingsPage.hidden = !settingsShown;
+  searchView.hidden = !searchShown;
+  search.setShown(searchShown);
   tv.setShown(settingsShown);
   settings.setShown(settingsShown);
   if (settingsShown) {
@@ -144,6 +167,7 @@ startLiveUpdates({
   onTorrents: (torrents) => {
     list.update(torrents);
     player.update(torrents);
+    search.update(torrents);
     diskMessage = diskFullMessage(torrents);
     draw();
     // Usage changes as torrents download.

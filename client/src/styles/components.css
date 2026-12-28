@@ -42,7 +42,8 @@ body {
   gap: var(--space-2);
 }
 
-.settings-page {
+.settings-page,
+.search-page {
   display: grid;
   gap: var(--space-5);
 }
@@ -423,6 +424,231 @@ h2 {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+}
+
+/* Step 6.3: the search page. Built for a phone held upright first. */
+.search {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.search h2 {
+  margin: 0;
+}
+
+.search__form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* The box and its button stay on one line down to a narrow phone. */
+.search__row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.search__row .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.search__row > .button {
+  flex: none;
+  margin-top: calc(var(--text-md) * var(--line-height) + var(--space-1));
+}
+
+/* Any, Film or TV: three radio buttons that look like one switch. */
+.search__kinds {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.search__kind {
+  position: relative;
+  flex: 1 1 0;
+  max-width: calc(var(--control-height) * 2.5);
+}
+
+/* The radio itself is see-through, over its label, so it still takes the
+   tap and the keyboard. */
+.search__kind input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.search__kind span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.search__kind:first-of-type span {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.search__kind:last-of-type span {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.search__kind + .search__kind span {
+  border-inline-start: none;
+}
+
+.search__kind input:checked + span {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.search__kind input:focus-visible + span {
+  box-shadow: var(--focus-ring);
+}
+
+.search__episode {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.search__episode .field {
+  flex: 0 1 var(--width-number);
+}
+
+.search__status {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.search__status:empty {
+  display: none;
+}
+
+.search__errors {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.search__results {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A result tile: the name and facts across, then tags and Add. */
+.search-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.search-result__main {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.search-result__name {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Closed, a long release name takes two lines at most. */
+.search-result[data-expanded="false"] .search-result__name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.search-result__facts {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.search-result__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.search-result__tag {
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+}
+
+.search-result__tag[data-tone="warning"] {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.search-result__action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.search-result__added {
+  color: var(--color-state-seeding);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.search-result__details,
+.search-result > .torrent__error {
+  grid-column: 1 / -1;
+}
+
+.search-result__details {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+/* Nobody seeds it, so it won't download: still there, but greyed. */
+.search-result[data-dead="true"]
+:is(.search-result__main, .search-result__tags) {
+  opacity: var(--opacity-stale);
 }
 
 /* File list */

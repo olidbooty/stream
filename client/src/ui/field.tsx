@@ -3,12 +3,15 @@ import { useUniqueId } from './dom.js';
 
 // The input's own attributes that the page uses.
 interface InputProps {
-  type: 'text' | 'file';
+  type: 'text' | 'file' | 'search';
   name: string;
   placeholder?: string;
   autocomplete?: string;
   spellcheck?: boolean;
-  inputMode?: 'text' | 'decimal';
+  inputMode?: 'text' | 'decimal' | 'numeric';
+  // The phone keyboard's Enter key, e.g. "search" (step 6.3).
+  enterkeyhint?: 'search' | 'go' | 'done';
+  maxLength?: number;
   accept?: string;
   value?: string;
   disabled?: boolean;

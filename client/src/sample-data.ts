@@ -158,6 +158,7 @@ export function sampleResult(overrides: Partial<Result> = {}): Result {
     size: 2_400_000_000,
     seeders: 152,
     leechers: 31,
+    webSeeded: false,
     published: '2026-12-25T09:00:00Z',
     source: 'Prowlarr',
     indexer: 'Some Indexer',

@@ -4,9 +4,9 @@ import { formatBytes } from './format.js';
 // Step 6.3: the words on a search result's tile. A closed tile has one line
 // of facts and a few tags; "…" opens the rest (as on torrent tiles, 4.6).
 
-// Step 6.1a adds webSeeded: an Internet Archive torrent downloads from
-// archive.org, so it has no seeder count and isn't dead for it.
-export type Result = SearchResult & { webSeeded?: boolean };
+// webSeeded (6.1a): an Internet Archive torrent downloads from archive.org,
+// so it has no seeder count and isn't dead for it.
+export type Result = SearchResult;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

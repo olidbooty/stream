@@ -1,0 +1,162 @@
+{
+  "NightOfTheLivingDead-MPEG": [
+    {
+      "name": "NightOfTheLivingDead-MPEG_archive.torrent",
+      "source": "metadata",
+      "format": "Archive BitTorrent",
+      "size": 31719
+    },
+    {
+      "name": "NightOfTheLivingDead-MPEG_meta.xml",
+      "source": "metadata",
+      "format": "Metadata",
+      "size": 1228
+    },
+    {
+      "name": "NightOfTheLivingDead-MPEG_reviews.xml",
+      "source": "metadata",
+      "format": "Metadata",
+      "size": 1479
+    },
+    {
+      "name": "NightOfTheLivingDead.asr.js",
+      "source": "original",
+      "format": "ASR",
+      "size": 409099
+    },
+    {
+      "name": "NightOfTheLivingDead.asr.srt",
+      "source": "original",
+      "format": "SubRip",
+      "size": 54565
+    },
+    {
+      "name": "NightOfTheLivingDead.gif",
+      "source": "derivative",
+      "format": "Animated GIF",
+      "size": 363095
+    },
+    {
+      "name": "NightOfTheLivingDead.mp3",
+      "source": "derivative",
+      "format": "MP3",
+      "size": 69009808
+    },
+    {
+      "name": "NightOfTheLivingDead.mp4",
+      "source": "derivative",
+      "format": "h.264",
+      "size": 598512838
+    },
+    {
+      "name": "NightOfTheLivingDead.mpg",
+      "source": "original",
+      "format": "MPEG2",
+      "size": 1408210944
+    },
+    {
+      "name": "NightOfTheLivingDead.ogv",
+      "source": "derivative",
+      "format": "Ogg Video",
+      "size": 411906346
+    },
+    {
+      "name": "NightOfTheLivingDead.png",
+      "source": "derivative",
+      "format": "PNG",
+      "size": 10580
+    },
+    {
+      "name": "NightOfTheLivingDead_512kb.mp4",
+      "source": "derivative",
+      "format": "512Kb MPEG4",
+      "size": 417489001
+    },
+    {
+      "name": "__ia_thumb.jpg",
+      "source": "original",
+      "format": "Item Tile",
+      "size": 6825
+    }
+  ],
+  "Night_Of_The_Living_Dead_raw_HD_WS": [
+    {
+      "name": "NightOfTheLivingDeadRawUnrestored.gif",
+      "source": "derivative",
+      "format": "Animated GIF",
+      "size": 358832
+    },
+    {
+      "name": "NightOfTheLivingDeadRawUnrestored.mp4",
+      "source": "original",
+      "format": "h.264 MPEG4",
+      "size": 815842023
+    },
+    {
+      "name": "NightOfTheLivingDeadRawUnrestored.ogv",
+      "source": "derivative",
+      "format": "Ogg Video",
+      "size": 436778768
+    },
+    {
+      "name": "NightOfTheLivingDeadRemasteredHD.gif",
+      "source": "derivative",
+      "format": "Animated GIF",
+      "size": 339276
+    },
+    {
+      "name": "NightOfTheLivingDeadRemasteredHD.mp4",
+      "source": "original",
+      "format": "h.264 MPEG4",
+      "size": 1902907166
+    },
+    {
+      "name": "NightOfTheLivingDeadRemasteredHD.ogv",
+      "source": "derivative",
+      "format": "Ogg Video",
+      "size": 432709556
+    },
+    {
+      "name": "NightOfTheLivingDeadWSInternationalPrint.gif",
+      "source": "derivative",
+      "format": "Animated GIF",
+      "size": 328421
+    },
+    {
+      "name": "NightOfTheLivingDeadWSInternationalPrint.mp4",
+      "source": "original",
+      "format": "h.264 MPEG4",
+      "size": 817380054
+    },
+    {
+      "name": "NightOfTheLivingDeadWSInternationalPrint.ogv",
+      "source": "derivative",
+      "format": "Ogg Video",
+      "size": 434989945
+    },
+    {
+      "name": "Night_Of_The_Living_Dead_raw_HD_WS_archive.torrent",
+      "source": "metadata",
+      "format": "Archive BitTorrent",
+      "size": 50381
+    },
+    {
+      "name": "Night_Of_The_Living_Dead_raw_HD_WS_meta.xml",
+      "source": "metadata",
+      "format": "Metadata",
+      "size": 2129
+    },
+    {
+      "name": "Night_Of_The_Living_Dead_raw_HD_WS_reviews.xml",
+      "source": "original",
+      "format": "Metadata",
+      "size": 2471
+    },
+    {
+      "name": "__ia_thumb.jpg",
+      "source": "original",
+      "format": "Item Tile",
+      "size": 7221
+    }
+  ]
+}

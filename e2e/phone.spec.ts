@@ -134,6 +134,7 @@ test('the search page fits a phone screen and Add goes to the list', async ({
       size: 18_700_000_000,
       seeders: 48,
       leechers: 60,
+      webSeeded: false,
       published: '2026-11-30T09:00:00Z',
       source: 'Prowlarr',
       indexer: 'A Rather Long Indexer Name',

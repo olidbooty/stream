@@ -51,6 +51,63 @@ export interface ProwlarrOptions {
 
 export class ProwlarrError extends Error {}
 
+// Prowlarr wouldn't add an indexer, e.g. because the site didn't answer its
+// test. The message is Prowlarr's own.
+export class IndexerRefused extends ProwlarrError {}
+
+// An indexer, or the schema to add one, as /api/v1/indexer answers. Only the
+// fields stream reads are named; the rest are sent back as they came.
+export interface ProwlarrIndexer {
+  id?: number;
+  name?: string;
+  definitionName?: string;
+  description?: string;
+  language?: string;
+  enable?: boolean;
+  privacy?: string;
+  protocol?: string;
+  indexerUrls?: string[];
+  status?: { disabledTill?: string | null } | null;
+  [field: string]: unknown;
+}
+
+interface ValidationFailure {
+  errorMessage?: unknown;
+  isWarning?: unknown;
+}
+
+function indexerList(body: unknown): ProwlarrIndexer[] {
+  if (!Array.isArray(body)) {
+    throw new ProwlarrError('Prowlarr sent something that is not a list');
+  }
+  return body.filter(
+    (item): item is ProwlarrIndexer =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof item.definitionName === 'string',
+  );
+}
+
+async function validationFailures(
+  res: Response,
+): Promise<ValidationFailure[] | null> {
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as unknown;
+  return Array.isArray(body) ? (body as ValidationFailure[]) : null;
+}
+
+function failureText(failures: readonly ValidationFailure[]): string {
+  const text = failures
+    .map((failure) =>
+      typeof failure?.errorMessage === 'string' ? failure.errorMessage : '',
+    )
+    .filter(Boolean)
+    .join(' ');
+  return (text || 'Prowlarr refused the site').slice(0, 300);
+}
+
 // Searches Prowlarr and turns a result into a magnet link or .torrent.
 export class Prowlarr {
   readonly origin: string;
@@ -137,9 +194,141 @@ export class Prowlarr {
     );
   }
 
-  #request(url: URL, signal?: AbortSignal): Promise<Response> {
+  // Step 6.4: Prowlarr's public torrent indexers as it can add them, from
+  // its per-indexer schema (about 520 definitions in all).
+  async indexerSchemas(signal?: AbortSignal): Promise<ProwlarrIndexer[]> {
+    return indexerList(await this.#json('/api/v1/indexer/schema', { signal }));
+  }
+
+  // The indexers added so far, which every search asks.
+  async indexers(signal?: AbortSignal): Promise<ProwlarrIndexer[]> {
+    return indexerList(await this.#json('/api/v1/indexer', { signal }));
+  }
+
+  // Adds an indexer from its schema. Prowlarr tests the site first and
+  // refuses one that doesn't answer, e.g. behind Cloudflare; a refusal for
+  // warnings only is sent again with forceSave, as Prowlarr's own page
+  // offers. Answers the new indexer's id.
+  async addIndexer(
+    schema: ProwlarrIndexer,
+    signal?: AbortSignal,
+  ): Promise<number> {
+    const { id: _id, status: _status, ...rest } = schema;
+    const body = {
+      ...rest,
+      enable: true,
+      appProfileId: await this.#appProfileId(signal),
+      priority: 25,
+    };
+    for (const force of [false, true]) {
+      const path = force ? '/api/v1/indexer?forceSave=true' : '/api/v1/indexer';
+      const res = await this.#request(new URL(path, this.origin), signal, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        const added = (await res.json().catch(() => null)) as {
+          id?: unknown;
+        } | null;
+        if (typeof added?.id !== 'number') {
+          throw new ProwlarrError('Prowlarr added the site but sent no id');
+        }
+        return added.id;
+      }
+      const failures = await validationFailures(res);
+      if (res.status !== 400 || failures === null) {
+        throw new ProwlarrError(await errorOf(res));
+      }
+      const errors = failures.filter((failure) => !failure.isWarning);
+      if (errors.length > 0 || force) {
+        throw new IndexerRefused(
+          failureText(errors.length ? errors : failures),
+        );
+      }
+    }
+    throw new ProwlarrError('Prowlarr refused the site');
+  }
+
+  async deleteIndexer(id: number, signal?: AbortSignal): Promise<void> {
+    const res = await this.#request(
+      new URL(`/api/v1/indexer/${id}`, this.origin),
+      signal,
+      { method: 'DELETE' },
+    );
+    // Already gone counts as done.
+    if (!res.ok && res.status !== 404) {
+      throw new ProwlarrError(await errorOf(res));
+    }
+    void res.body?.cancel();
+  }
+
+  // Tests every added indexer. Answers each one's id and why it failed, or
+  // null if it answered. Prowlarr says 400 when any failed.
+  async testIndexers(
+    signal?: AbortSignal,
+  ): Promise<Map<number, string | null>> {
+    const res = await this.#request(
+      new URL('/api/v1/indexer/testall', this.origin),
+      signal,
+      { method: 'POST' },
+    );
+    if (!res.ok && res.status !== 400) {
+      throw new ProwlarrError(await errorOf(res));
+    }
+    const body = (await res.json().catch(() => null)) as unknown;
+    if (!Array.isArray(body)) {
+      throw new ProwlarrError('Prowlarr sent something that is not a list');
+    }
+    const results = new Map<number, string | null>();
+    for (const item of body as {
+      id?: unknown;
+      validationFailures?: unknown;
+    }[]) {
+      if (typeof item?.id !== 'number') continue;
+      const failures = Array.isArray(item.validationFailures)
+        ? (item.validationFailures as ValidationFailure[]).filter(
+            (failure) => !failure?.isWarning,
+          )
+        : [];
+      results.set(item.id, failures.length ? failureText(failures) : null);
+    }
+    return results;
+  }
+
+  // Prowlarr makes one app profile, "Standard", on its first start; an
+  // indexer must name one.
+  async #appProfileId(signal?: AbortSignal): Promise<number> {
+    const body = await this.#json('/api/v1/appprofile', { signal });
+    const ids = Array.isArray(body)
+      ? body
+          .map((profile: { id?: unknown }) => profile?.id)
+          .filter((id): id is number => typeof id === 'number')
+      : [];
+    return ids.length ? Math.min(...ids) : 1;
+  }
+
+  async #json(path: string, { signal }: { signal?: AbortSignal }) {
+    const res = await this.#request(new URL(path, this.origin), signal);
+    if (!res.ok) throw new ProwlarrError(await errorOf(res));
+    try {
+      return (await res.json()) as unknown;
+    } catch {
+      throw new ProwlarrError('Prowlarr sent something that is not JSON');
+    }
+  }
+
+  #request(
+    url: URL,
+    signal?: AbortSignal,
+    init: { method?: string; body?: string } = {},
+  ): Promise<Response> {
     return this.#fetch(url, {
-      headers: { 'X-Api-Key': this.#apiKey, Accept: 'application/json' },
+      ...init,
+      headers: {
+        'X-Api-Key': this.#apiKey,
+        Accept: 'application/json',
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      },
       redirect: 'manual',
       signal,
     }).catch((err: unknown) => {

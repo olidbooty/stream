@@ -23,6 +23,9 @@ export interface Settings {
   // Step 6.2: whether stream runs Prowlarr for search. Off until turned on,
   // as turning it on downloads Prowlarr (about 100 MB).
   searchOn: boolean;
+  // Step 6.4: whether search asks the Internet Archive, stream's own source
+  // (6.1a), which works with or without Prowlarr.
+  archiveOn: boolean;
 }
 
 export const NO_SETTINGS: Settings = {
@@ -30,6 +33,7 @@ export const NO_SETTINGS: Settings = {
   diskLimit: null,
   dlnaOn: true,
   searchOn: false,
+  archiveOn: true,
 };
 
 // The limit DiskLimit enforces: the number while it is on, otherwise none.
@@ -78,6 +82,7 @@ export function defaultSettings(env: SettingsEnv = process.env): Settings {
     diskLimit: Math.round(gb * GB),
     dlnaOn,
     searchOn,
+    archiveOn: NO_SETTINGS.archiveOn,
   };
 }
 
@@ -112,12 +117,16 @@ export function parseSettings(
   if (typeof dlnaOn !== 'boolean') return null;
   const searchOn = 'searchOn' in fields ? fields.searchOn : current.searchOn;
   if (typeof searchOn !== 'boolean') return null;
+  const archiveOn =
+    'archiveOn' in fields ? fields.archiveOn : current.archiveOn;
+  if (typeof archiveOn !== 'boolean') return null;
   // Turning it off with null keeps the number for when it is turned on.
   return {
     diskLimitOn,
     diskLimit: diskLimit ?? (diskLimitOn ? null : current.diskLimit),
     dlnaOn,
     searchOn,
+    archiveOn,
   };
 }
 

@@ -91,7 +91,7 @@ describe('createApp', () => {
       staticDir,
       downloadDir: join(staticDir, 'downloads'),
       client: client as unknown as WebTorrent,
-      prowlarr: { status: () => status },
+      prowlarr: { status: () => status, remove: async () => {} },
     });
     const res = await request(withProwlarr).get('/api/prowlarr');
     expect(res.body).toEqual(status);

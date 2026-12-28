@@ -1235,6 +1235,38 @@ only counts torrents.
   uses: search shows "Search isn't available on this computer". Docker is
   step 6.7.
 
+### Search in Settings (step 6.4)
+
+The Search section comes first on the `#settings` page, since the Search
+page sends people there while search is off (`client/src/search-settings.tsx`).
+
+- **Switches.** `searchOn` starts and stops Prowlarr (step 6.2). `archiveOn`
+  (on by default, also in a settings file saved before it existed) turns the
+  Internet Archive source on and off; it never needs Prowlarr. While
+  Prowlarr downloads or starts, the page asks `GET /api/prowlarr` every 2 s.
+- **Sites.** `server/indexers.ts` lists Prowlarr's
+  `GET /api/v1/indexer/schema` entries that are `public`, `torrent` and have
+  an address of their own, so private sites, Usenet and generic feeds such
+  as "Torrent RSS Feed" (which need an address typed in, #45) are never
+  offered. Prowlarr's own Internet Archive definition is left out too
+  (6.1a replaces it). Ticking a site posts its schema to
+  `/api/v1/indexer` with Prowlarr's first app profile; Prowlarr tests the
+  site first and refuses one that doesn't answer, and stream shows its
+  reason. A refusal for warnings only is sent again with `forceSave`.
+  Unticking deletes the indexer. Each test result is kept in
+  `.prowlarr/indexer-checks.json`, so a site found behind Cloudflare is
+  shown as not supported after a restart too (#48). "Test ticked sites
+  again" uses `/api/v1/indexer/testall`.
+- **API.** `GET /api/prowlarr/indexers`, `PUT /api/prowlarr/indexers/:name`
+  with `{"on": true|false}` (waits up to 110 s, as Prowlarr gives a site
+  100 s), `POST /api/prowlarr/indexers/check`, and `DELETE /api/prowlarr`,
+  which turns `searchOn` off and deletes `DOWNLOAD_DIR/.prowlarr`. Only a
+  name from Prowlarr's schema is accepted, and nothing answered holds
+  Prowlarr's key or address.
+- **Tested** against a stand-in for Prowlarr's indexer API
+  (`test/mocks/prowlarr-indexers.ts`) written from Prowlarr's source, not
+  recorded; a real Prowlarr is first used in step 6.6.
+
 ### Network exposure
 
 The server binds to `0.0.0.0`, so anyone on the LAN can add torrents and

@@ -333,8 +333,9 @@ which the build erases, so the client and server can't drift apart.
 
 Decision #27: our own components on native HTML, no component library. The
 page is small and is opened on phones and TV browsers, so it ships Preact
-(step 3.5a; the page's script went from 12 to 18 kB gzipped, and is about
-24 kB with the custom player controls of 3.6 to 3.9) and plain CSS:
+(step 3.5a; the page's script went from 12 to 18 kB gzipped, was about
+24 kB with the custom player controls of 3.6 to 3.9, and is about 30 kB
+with the search page and Search settings of 6.3 and 6.4) and plain CSS:
 
 - **Tokens** in `client/src/styles/tokens.css`: colour roles (including
   `--color-warning`, for something that still works but needs attention,

@@ -1,6 +1,8 @@
 import type { FilePieces } from '../../server/file-pieces.js';
 import type { LeftoversInfo } from '../../server/leftovers.js';
 import type { MediaFolderInfo } from '../../server/media-folder.js';
+import type { SearchQuery } from '../../server/prowlarr.js';
+import type { SearchAnswer } from '../../server/search.js';
 import type { Settings } from '../../server/settings.js';
 import type { SettingsInfo } from '../../server/settings-api.js';
 import type {
@@ -46,6 +48,26 @@ export interface Api {
   deleteLeftover(name: string): Promise<void>;
   // Step 5.3: the videos in the server's MEDIA_DIR, if it has one.
   getMediaFolder(): Promise<MediaFolderInfo>;
+  // Step 6.3: every search source at once (Decision #44), and adding a
+  // result by the id the server gave it (Decision #46). A 503 means no
+  // source can search now; its message says why.
+  search(query: SearchQuery): Promise<SearchAnswer>;
+  addSearchResult(id: string): Promise<TorrentSummary>;
+}
+
+// GET /api/search's query string; season and episode only go with TV.
+export function searchParams({
+  query,
+  kind,
+  season,
+  episode,
+}: SearchQuery): string {
+  const params = new URLSearchParams({ q: query, kind });
+  if (kind === 'tv' && season !== null) params.set('season', String(season));
+  if (kind === 'tv' && episode !== null) {
+    params.set('episode', String(episode));
+  }
+  return params.toString();
 }
 
 // URLs the <video> and <track> elements load themselves.
@@ -93,6 +115,7 @@ export function createApi(
   settingsUrl = '/api/settings',
   leftoversUrl = '/api/leftovers',
   mediaUrl = '/api/media',
+  searchUrl = '/api/search',
 ): Api {
   async function request(path: string, init?: RequestInit): Promise<Response> {
     return send(`${base}${path}`, init);
@@ -174,6 +197,17 @@ export function createApi(
     },
     async getMediaFolder() {
       return (await send(mediaUrl)).json();
+    },
+    async search(query) {
+      return (await send(`${searchUrl}?${searchParams(query)}`)).json();
+    },
+    async addSearchResult(id) {
+      const res = await send(`${searchUrl}/add`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      return res.json();
     },
   };
 }

@@ -64,6 +64,8 @@
   --width-help: 40rem;
   --width-field: 18rem;
   --width-file-path: 16rem;
+  /* Step 6.3: a box for a season or episode number */
+  --width-number: 6rem;
   /* The player's video never takes more than this share of the window's height */
   --height-video: 75vh;
 

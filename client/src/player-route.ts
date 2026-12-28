@@ -1,8 +1,8 @@
 // The player has its own address on the page, #play/<infoHash>/<index>
 // (#play/media/<id> for a video of the media folder, step 5.3), so
 // the browser's Back button closes it and a link to a film can be opened on
-// another device. No router library: the page has three views, the list, the
-// player and the settings page at #settings.
+// another device. No router library: the page has four views, the list, the
+// player, the settings page at #settings and the search page at #search.
 
 export type PlayRoute = TorrentPlayRoute | MediaPlayRoute;
 
@@ -38,4 +38,11 @@ export const SETTINGS_HREF = '#settings';
 
 export function isSettingsRoute(hash: string): boolean {
   return hash === SETTINGS_HREF;
+}
+
+// Step 6.3: the search page.
+export const SEARCH_HREF = '#search';
+
+export function isSearchRoute(hash: string): boolean {
+  return hash === SEARCH_HREF;
 }

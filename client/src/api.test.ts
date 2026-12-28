@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createApi, type Fetch } from './api.js';
+import { ApiError, createApi, type Fetch, searchParams } from './api.js';
 import { SAMPLE_HASH, sampleDetail, sampleSummary } from './sample-data.js';
 
 function respond(status: number, body?: unknown): Response {
@@ -166,5 +166,55 @@ describe('createApi', () => {
     const fetch = stub(respond(200, []));
     await createApi(fetch, '/x').listTorrents();
     expect(fetch).toHaveBeenCalledWith('/x', undefined);
+  });
+
+  it('searches, sending season and episode only for TV (step 6.3)', async () => {
+    const answer = { results: [], errors: [] };
+    const fetch = stub(respond(200, answer));
+    const api = createApi(fetch);
+    expect(
+      await api.search({ query: 'a b', kind: 'tv', season: 2, episode: 5 }),
+    ).toEqual(answer);
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/search?q=a+b&kind=tv&season=2&episode=5',
+      undefined,
+    );
+  });
+
+  it('adds a search result by its id', async () => {
+    const fetch = stub(respond(201, sampleSummary()));
+    expect(await createApi(fetch).addSearchResult('abc')).toEqual(
+      sampleSummary(),
+    );
+    expect(fetch).toHaveBeenCalledWith('/api/search/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 'abc' }),
+    });
+  });
+
+  it("gives a 503's reason when no source can search", async () => {
+    const fetch = stub(
+      respond(503, { error: 'Search is starting', errors: [] }),
+    );
+    await expect(
+      createApi(fetch).search({
+        query: 'x',
+        kind: 'any',
+        season: null,
+        episode: null,
+      }),
+    ).rejects.toMatchObject({ status: 503, message: 'Search is starting' });
+  });
+});
+
+describe('searchParams', () => {
+  it('leaves season and episode out unless the search is for TV', () => {
+    expect(
+      searchParams({ query: 'film', kind: 'film', season: 1, episode: 2 }),
+    ).toBe('q=film&kind=film');
+    expect(
+      searchParams({ query: 'show', kind: 'tv', season: 3, episode: null }),
+    ).toBe('q=show&kind=tv&season=3');
   });
 });

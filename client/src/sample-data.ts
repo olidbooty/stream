@@ -4,6 +4,7 @@ import type {
   TorrentInspection,
   TorrentSummary,
 } from '../../server/torrents-api.js';
+import type { Result } from './search-text.js';
 
 // Made-up torrents for tests (and the 2.7 component gallery), shaped like
 // the server's answers. Never imported by main.ts.
@@ -141,6 +142,29 @@ export function sampleDetail(
       },
     ],
     videos: [1, 2, 3],
+    ...overrides,
+  };
+}
+
+// Step 6.3: the time the sample results' ages are counted from, so the
+// gallery's screenshots don't change from day to day.
+export const SAMPLE_NOW = Date.parse('2026-12-28T12:00:00Z');
+
+// One search result as GET /api/search answers it.
+export function sampleResult(overrides: Partial<Result> = {}): Result {
+  return {
+    id: 'r1',
+    title: 'Made.Up.Film.2026.1080p.WEB-DL.x264-GRP',
+    size: 2_400_000_000,
+    seeders: 152,
+    leechers: 31,
+    webSeeded: false,
+    published: '2026-12-25T09:00:00Z',
+    source: 'Prowlarr',
+    indexer: 'Some Indexer',
+    infoHash: 'a'.repeat(40),
+    added: false,
+    roku: [],
     ...overrides,
   };
 }

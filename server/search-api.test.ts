@@ -94,6 +94,7 @@ describe('/api/search', () => {
         indexer: 'LinuxTracker',
         infoHash: '0e61f5a819e19693c3a6cf8dc27e377cf227a24d',
         added: false,
+        roku: [],
       });
     });
 

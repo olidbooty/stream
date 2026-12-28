@@ -18,11 +18,18 @@ import {
 } from '../media-error.js';
 import { mediaList } from '../media-list.js';
 import {
+  SAMPLE_NOW,
   sampleDetail,
   sampleInspection,
+  sampleResult,
   sampleSummary,
   sampleTrack,
 } from '../sample-data.js';
+import {
+  type SearchForm,
+  SearchPage,
+  type SearchStatus,
+} from '../search-page.js';
 import { settingsPanel } from '../settings-panel.js';
 import { torrentForm } from '../torrent-form.js';
 import { torrentList } from '../torrent-list.js';
@@ -39,6 +46,10 @@ import {
 } from '../ui/player-controls.js';
 import { PlayerMenu } from '../ui/player-menu.js';
 import { ProgressBar } from '../ui/progress-bar.js';
+import {
+  SearchResultTile,
+  type SearchResultTileProps,
+} from '../ui/search-result.js';
 import { StateBadge } from '../ui/state-badge.js';
 import { StatusBanner } from '../ui/status-banner.js';
 import { TorrentRow, type TorrentRowProps } from '../ui/torrent-row.js';
@@ -386,6 +397,93 @@ function tv(
 }
 
 const GB = 1_000_000_000;
+
+// Step 6.3: one result tile on its own, in a list as on the page.
+function resultTile(props: Partial<SearchResultTileProps> = {}) {
+  return (
+    <ul class="search__results">
+      <SearchResultTile
+        result={sampleResult()}
+        added={false}
+        expanded={false}
+        adding={false}
+        error={null}
+        now={SAMPLE_NOW}
+        onToggle={() => {}}
+        onAdd={() => {}}
+        {...props}
+      />
+    </ul>
+  );
+}
+
+const SEARCH_RESULTS = [
+  sampleResult(),
+  sampleResult({
+    id: 'r2',
+    title: 'Made.Up.Film.2026.2160p.UHD.BluRay.x265.10bit.DTS-HD.MA.5.1-GRP',
+    size: 18_700_000_000,
+    seeders: 48,
+    leechers: 60,
+    published: '2026-11-30T09:00:00Z',
+    indexer: 'Another Indexer',
+    infoHash: 'b'.repeat(40),
+    roku: ['HEVC video', 'DTS audio'],
+  }),
+  sampleResult({
+    id: 'r3',
+    title: 'Made Up Film (2026)',
+    size: 1_100_000_000,
+    seeders: null,
+    leechers: null,
+    published: '2026-06-01T00:00:00Z',
+    source: 'Internet Archive',
+    indexer: null,
+    infoHash: null,
+    webSeeded: true,
+  }),
+  sampleResult({
+    id: 'r4',
+    title: 'Made.Up.Film.2026.720p.HDTV.x264-OLD',
+    size: 900_000_000,
+    seeders: 3,
+    leechers: 0,
+    published: '2026-02-11T00:00:00Z',
+    infoHash: 'c'.repeat(40),
+    added: true,
+  }),
+  sampleResult({
+    id: 'r5',
+    title: 'Made.Up.Film.2026.CAM',
+    size: 700_000_000,
+    seeders: 0,
+    leechers: 2,
+    published: '2026-01-05T00:00:00Z',
+    infoHash: 'd'.repeat(40),
+  }),
+];
+
+// The whole search page in one state. Its Search button does nothing here.
+function searchPageIn(
+  status: SearchStatus,
+  form: Partial<SearchForm> = { query: 'made up film' },
+) {
+  return (
+    <section class="search" aria-labelledby="search-heading">
+      <SearchPage
+        api={{
+          search: async () => ({ results: [], errors: [] }),
+          addSearchResult: async () => sampleSummary(),
+        }}
+        inList={new Set()}
+        now={() => SAMPLE_NOW}
+        onAdded={() => {}}
+        shown={false}
+        initial={{ form, status }}
+      />
+    </section>
+  );
+}
 
 function settings(
   info: SettingsInfo,
@@ -1031,5 +1129,95 @@ export const entries: GalleryEntry[] = [
       }
       return element;
     },
+  },
+  // Step 6.3: the search page and its result tiles.
+  {
+    component: 'Search result',
+    state: 'seeded',
+    render: () => resultTile(),
+  },
+  {
+    component: 'Search result',
+    state: 'not for Roku, opened',
+    render: () => resultTile({ result: SEARCH_RESULTS[1], expanded: true }),
+  },
+  {
+    component: 'Search result',
+    state: 'web seeded (Internet Archive)',
+    render: () => resultTile({ result: SEARCH_RESULTS[2] }),
+  },
+  {
+    component: 'Search result',
+    state: 'already in the list',
+    render: () => resultTile({ result: SEARCH_RESULTS[3], added: true }),
+  },
+  {
+    component: 'Search result',
+    state: 'no seeders',
+    render: () => resultTile({ result: SEARCH_RESULTS[4] }),
+  },
+  {
+    component: 'Search result',
+    state: 'adding',
+    render: () => resultTile({ adding: true }),
+  },
+  {
+    component: 'Search result',
+    state: 'add failed',
+    render: () =>
+      resultTile({
+        error: 'This search result has expired. Search again',
+      }),
+  },
+  {
+    component: 'Search page',
+    state: 'empty',
+    render: () => searchPageIn({ phase: 'idle' }, {}),
+  },
+  {
+    component: 'Search page',
+    state: 'TV with season and episode',
+    render: () =>
+      searchPageIn(
+        { phase: 'idle' },
+        { query: 'made up show', kind: 'tv', season: '2', episode: '5' },
+      ),
+  },
+  {
+    component: 'Search page',
+    state: 'searching',
+    render: () => searchPageIn({ phase: 'searching' }),
+  },
+  {
+    component: 'Search page',
+    state: 'results, one source failed',
+    render: () =>
+      searchPageIn({
+        phase: 'done',
+        query: 'made up film',
+        answer: {
+          results: SEARCH_RESULTS,
+          errors: [{ source: 'Prowlarr', error: 'took too long to answer' }],
+        },
+      }),
+  },
+  {
+    component: 'Search page',
+    state: 'nothing found',
+    render: () =>
+      searchPageIn({
+        phase: 'done',
+        query: 'made up film',
+        answer: { results: [], errors: [] },
+      }),
+  },
+  {
+    component: 'Search page',
+    state: 'search off',
+    render: () =>
+      searchPageIn({
+        phase: 'off',
+        message: 'Search is off. Turn it on in Settings',
+      }),
   },
 ];

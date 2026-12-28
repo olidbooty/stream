@@ -19,6 +19,8 @@ export interface FileWarning {
   // 'warning' for a problem, shown in the warning colour; 'note' for a plain
   // fact, such as a music torrent having no video.
   level: 'warning' | 'note';
+  // A few words for the closed tile, such as "Contains a program".
+  short: string;
   // One sentence for the page, naming the files.
   message: string;
 }
@@ -111,6 +113,7 @@ export function fileWarnings(
     warnings.push({
       kind: 'disguised',
       level: 'warning',
+      short: 'A program posing as a video',
       message: `A program named like a video: ${list(disguised)}. Don't open it.`,
     });
   }
@@ -118,6 +121,7 @@ export function fileWarnings(
     warnings.push({
       kind: 'codecInstaller',
       level: 'warning',
+      short: 'Asks you to install a program',
       message: `Asks you to install a program to play it (${list(installers)}). Videos never need one; it is likely malware.`,
     });
   }
@@ -125,6 +129,7 @@ export function fileWarnings(
     warnings.push({
       kind: 'program',
       level: 'warning',
+      short: 'Contains a program',
       message: `Contains a program: ${list(others)}. stream never runs it, but don't open it on your computer.`,
     });
   }
@@ -138,12 +143,14 @@ export function fileWarnings(
     warnings.push({
       kind: 'archivesOnly',
       level: 'warning',
+      short: 'Only archives, no video',
       message: `No video, only archives (${list(archives)}). stream can't play what's inside them.`,
     });
   } else if (videos.length === 0 && files.length > 0) {
     warnings.push({
       kind: 'noVideo',
       level: 'note',
+      short: 'No video files',
       message: 'No video files in this torrent.',
     });
   } else if (
@@ -153,6 +160,7 @@ export function fileWarnings(
     warnings.push({
       kind: 'sampleOnly',
       level: 'warning',
+      short: 'Only a sample',
       message: 'Only a sample: every video in it is named as a sample clip.',
     });
   }

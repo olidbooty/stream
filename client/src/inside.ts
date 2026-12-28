@@ -117,21 +117,31 @@ function subtitleLabels(tracks: readonly TrackFacts[]): string[] {
 }
 
 export interface InsideText {
-  // Certain problems, shown in the warning colour.
-  warnings: string[];
-  // Plain facts and notes, one line each.
-  lines: string[];
+  // Certain problems, shown in the warning colour: a few words on the closed
+  // tile, the full sentence once it is open.
+  warnings: { short: string; message: string }[];
+  // The one line a closed tile shows, cut with an ellipsis if it doesn't
+  // fit: picture, codec and running time, or that it is still checking.
+  summary: string | null;
+  // Shown once the tile is open: sound, subtitles and notes.
+  details: string[];
 }
 
-function videoLines(facts: VideoFacts, mainVideos: number): string[] {
-  const lead = mainVideos > 1 ? `First of ${mainVideos} videos: ` : '';
+function videoText(
+  facts: VideoFacts,
+  mainVideos: number,
+): { summary: string | null; details: string[] } {
+  // The closed tile's line stays short; which video it is about is said once
+  // the tile is open.
+  const about =
+    mainVideos > 1 ? [`About the first of its ${mainVideos} videos.`] : [];
   switch (facts.check) {
     case 'checking':
-      return [`${lead}Checking what's in the video…`];
+      return { summary: "Checking what's in the video…", details: [] };
     case 'unknown':
-      return [`${lead}Couldn't check the video yet.`];
+      return { summary: "Couldn't check the video yet", details: [] };
     case 'unsupported':
-      return [];
+      return { summary: null, details: [] };
   }
   const video = facts.tracks.find((track) => track.type === 'video');
   const audio = facts.tracks.filter((track) => track.type === 'audio');
@@ -141,34 +151,31 @@ function videoLines(facts: VideoFacts, mainVideos: number): string[] {
     video ? codecLabel(video.codec, video.profile) : 'No picture track',
     facts.duration ? durationLabel(facts.duration) : null,
   ].filter(Boolean);
-  const lines = [`${lead}${picture.join(' · ')}`];
-  if (audio.length > 0) {
-    lines.push(`Audio: ${audio.map(audioLabel).join(', ')}`);
-  } else {
-    lines.push('No sound track');
-  }
+  const details = [
+    ...about,
+    audio.length > 0
+      ? `Audio: ${audio.map(audioLabel).join(', ')}`
+      : 'No sound track',
+  ];
   if (subtitles.length > 0) {
-    lines.push(
+    details.push(
       `Subtitles in the file: ${subtitleLabels(subtitles).join(', ')}. They show in VLC, not in the browser.`,
     );
   }
-  return lines;
+  return { summary: picture.join(' · '), details };
 }
 
 export function insideText(inspection: TorrentInspection): InsideText {
   const warnings = inspection.warnings
     .filter((warning) => warning.level === 'warning')
-    .map((warning) => warning.message);
+    .map(({ short, message }) => ({ short, message }));
   const notes = inspection.warnings
     .filter((warning) => warning.level === 'note')
     .map((warning) => warning.message);
-  return {
-    warnings,
-    lines: [
-      ...notes,
-      ...(inspection.video
-        ? videoLines(inspection.video, inspection.mainVideos)
-        : []),
-    ],
-  };
+  const video = inspection.video
+    ? videoText(inspection.video, inspection.mainVideos)
+    : { summary: null, details: [] };
+  // A note, such as "No video files", is the summary when there is no video.
+  const summary = video.summary ?? notes.shift() ?? null;
+  return { warnings, summary, details: [...video.details, ...notes] };
 }

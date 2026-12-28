@@ -76,8 +76,9 @@ describe('insideText', () => {
 
     expect(text).toEqual({
       warnings: [],
-      lines: [
-        'First of 8 videos: 1080p · HEVC 10-bit · 47 min',
+      summary: '1080p · HEVC 10-bit · 47 min',
+      details: [
+        'About the first of its 8 videos.',
         'Audio: English (Dolby Digital Plus 5.1), Japanese (AAC stereo)',
         'Subtitles in the file: English, English (forced), 1 more. They show in VLC, not in the browser.',
       ],
@@ -88,15 +89,23 @@ describe('insideText', () => {
     const video = { index: 0, duration: null, tracks: [] };
     expect(
       insideText(sampleInspection({ video: { ...video, check: 'checking' } })),
-    ).toEqual({ warnings: [], lines: ["Checking what's in the video…"] });
+    ).toEqual({
+      warnings: [],
+      summary: "Checking what's in the video…",
+      details: [],
+    });
     expect(
       insideText(sampleInspection({ video: { ...video, check: 'unknown' } })),
-    ).toEqual({ warnings: [], lines: ["Couldn't check the video yet."] });
+    ).toEqual({
+      warnings: [],
+      summary: "Couldn't check the video yet",
+      details: [],
+    });
     expect(
       insideText(
         sampleInspection({ video: { ...video, check: 'unsupported' } }),
       ),
-    ).toEqual({ warnings: [], lines: [] });
+    ).toEqual({ warnings: [], summary: null, details: [] });
   });
 
   it('keeps warnings apart from notes', () => {
@@ -106,11 +115,13 @@ describe('insideText', () => {
           {
             kind: 'noVideo',
             level: 'note',
+            short: 'No video files',
             message: 'No video files in this torrent.',
           },
           {
             kind: 'program',
             level: 'warning',
+            short: 'Contains a program',
             message: 'Contains a program: a.exe.',
           },
         ],
@@ -118,8 +129,11 @@ describe('insideText', () => {
       }),
     );
     expect(text).toEqual({
-      warnings: ['Contains a program: a.exe.'],
-      lines: ['No video files in this torrent.'],
+      warnings: [
+        { short: 'Contains a program', message: 'Contains a program: a.exe.' },
+      ],
+      summary: 'No video files in this torrent.',
+      details: [],
     });
   });
 
@@ -141,6 +155,7 @@ describe('insideText', () => {
         },
       }),
     );
-    expect(text.lines).toEqual(['360p · VP9', 'No sound track']);
+    expect(text.summary).toBe('360p · VP9');
+    expect(text.details).toEqual(['No sound track']);
   });
 });

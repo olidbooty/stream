@@ -20,12 +20,14 @@ describe('fileWarnings', () => {
       {
         kind: 'disguised',
         level: 'warning',
+        short: 'A program posing as a video',
         message:
           "A program named like a video: Film.2026.1080p.mkv.exe. Don't open it.",
       },
       {
         kind: 'noVideo',
         level: 'note',
+        short: 'No video files',
         message: 'No video files in this torrent.',
       },
     ]);
@@ -61,6 +63,7 @@ describe('fileWarnings', () => {
       {
         kind: 'noVideo',
         level: 'note',
+        short: 'No video files',
         message: 'No video files in this torrent.',
       },
     ]);

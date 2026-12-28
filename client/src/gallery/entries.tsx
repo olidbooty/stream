@@ -119,6 +119,51 @@ const pendingMagnet = sampleSummary({
   inspection: null,
 });
 
+// A season pack whose first episode's header has been read (step 4.6).
+const season = sampleSummary({
+  name: 'Made Up Show S01 1080p',
+  inspection: sampleInspection({
+    mainVideos: 8,
+    video: {
+      index: 0,
+      check: 'done',
+      duration: 2_820,
+      tracks: [
+        sampleTrack({
+          type: 'video',
+          codec: 'hevc',
+          profile: 'Main 10',
+          width: 1920,
+          height: 1080,
+        }),
+        sampleTrack({ codec: 'eac3', channels: 6, language: 'eng' }),
+        sampleTrack({
+          codec: 'aac',
+          channels: 2,
+          language: 'jpn',
+          default: false,
+        }),
+        sampleTrack({
+          type: 'subtitle',
+          codec: 'subrip',
+          language: 'eng',
+        }),
+        sampleTrack({
+          type: 'subtitle',
+          codec: 'subrip',
+          language: 'eng',
+          forced: true,
+        }),
+        sampleTrack({
+          type: 'subtitle',
+          codec: 'hdmv_pgs_subtitle',
+          language: 'spa',
+        }),
+      ],
+    },
+  }),
+});
+
 const failed = sampleSummary({
   infoHash: 'dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c',
   name: 'Big Buck Bunny',
@@ -557,52 +602,16 @@ export const entries: GalleryEntry[] = [
   {
     component: 'Torrent row',
     state: 'season with languages and subtitles',
+    render: () => row(season),
+  },
+  {
+    component: 'Torrent row',
+    state: 'season, opened',
     render: () =>
-      row(
-        sampleSummary({
-          name: 'Made Up Show S01 1080p',
-          inspection: sampleInspection({
-            mainVideos: 8,
-            video: {
-              index: 0,
-              check: 'done',
-              duration: 2_820,
-              tracks: [
-                sampleTrack({
-                  type: 'video',
-                  codec: 'hevc',
-                  profile: 'Main 10',
-                  width: 1920,
-                  height: 1080,
-                }),
-                sampleTrack({ codec: 'eac3', channels: 6, language: 'eng' }),
-                sampleTrack({
-                  codec: 'aac',
-                  channels: 2,
-                  language: 'jpn',
-                  default: false,
-                }),
-                sampleTrack({
-                  type: 'subtitle',
-                  codec: 'subrip',
-                  language: 'eng',
-                }),
-                sampleTrack({
-                  type: 'subtitle',
-                  codec: 'subrip',
-                  language: 'eng',
-                  forced: true,
-                }),
-                sampleTrack({
-                  type: 'subtitle',
-                  codec: 'hdmv_pgs_subtitle',
-                  language: 'spa',
-                }),
-              ],
-            },
-          }),
-        }),
-      ),
+      row(season, {
+        expanded: true,
+        files: <FileList detail={sampleDetail()} />,
+      }),
   },
   {
     component: 'Torrent row',
@@ -619,12 +628,14 @@ export const entries: GalleryEntry[] = [
               {
                 kind: 'codecInstaller',
                 level: 'warning',
+                short: 'Asks you to install a program',
                 message:
                   'Asks you to install a program to play it (Codec Setup.exe). Videos never need one; it is likely malware.',
               },
               {
                 kind: 'sampleOnly',
                 level: 'warning',
+                short: 'Only a sample',
                 message:
                   'Only a sample: every video in it is named as a sample clip.',
               },

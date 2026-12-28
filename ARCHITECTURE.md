@@ -990,9 +990,14 @@ subtitle languages, with a warning only for problems that are certain.
   the Roku marks until ffprobe has read the whole file (Decision #41), so an
   HEVC file with no tag in its name is marked within seconds of being added.
 - **Where it shows.** `inspection` on every torrent summary (list and event
-  stream), drawn under the row's stats by `TorrentInside`; the words come
-  from `client/src/inside.ts`. Subtitles inside a file are listed with a note
-  that they show in VLC, not in the browser.
+  stream). A closed tile stays small: one line of facts (picture, codec,
+  running time), cut with an ellipsis, and a few words per warning. Its "…"
+  button, like the name, opens the tile, which then shows the full warnings,
+  the sound and subtitle tracks and the file list. The tile's ▸ arrow is gone,
+  so "…" is the one cue that there is more. Drawn by `TorrentInside` and
+  `TorrentInsideDetails`; the words come from `client/src/inside.ts`.
+  Subtitles inside a file are listed with a note that they show in VLC, not
+  in the browser.
 
 ### Finding the server by name (mDNS)
 

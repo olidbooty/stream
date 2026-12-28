@@ -224,7 +224,12 @@ describe('TorrentRow', () => {
     const row = draw(<TorrentRow {...props} onToggle={onToggle} />);
     const toggle = row.querySelector('.torrent__toggle') as HTMLElement;
     const files = row.querySelector('.torrent__files') as HTMLElement;
-    expect(toggle.getAttribute('aria-controls')).toBe(files.id);
+    const details = row.querySelector(
+      '.torrent__inside-details',
+    ) as HTMLElement;
+    expect(toggle.getAttribute('aria-controls')).toBe(
+      `${details.id} ${files.id}`,
+    );
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(files.hidden).toBe(true);
     toggle.click();
@@ -244,41 +249,74 @@ describe('TorrentRow', () => {
     expect(files.textContent).toBe('Files');
   });
 
-  it('shows what is inside, with warnings marked for screen readers', () => {
+  it('shows one line of facts and short warnings until it is opened', () => {
+    const inspection = {
+      warnings: [
+        {
+          kind: 'program' as const,
+          level: 'warning' as const,
+          short: 'Contains a program',
+          message: 'Contains a program: a.exe.',
+        },
+      ],
+      mainVideos: 1,
+      video: sampleSummary().inspection?.video ?? null,
+    };
+    const onToggle = vi.fn();
     const row = draw(
       <TorrentRow
         {...props}
-        torrent={sampleSummary({
-          inspection: {
-            warnings: [
-              {
-                kind: 'program',
-                level: 'warning',
-                message: 'Contains a program: a.exe.',
-              },
-            ],
-            mainVideos: 1,
-            video: null,
-          },
-        })}
+        onToggle={onToggle}
+        torrent={sampleSummary({ inspection })}
       />,
     );
     const warning = row.querySelector('.torrent__warning');
-    expect(warning?.textContent).toBe('⚠ Warning: Contains a program: a.exe.');
-    expect(row.querySelector('.torrent__fact')).toBeNull();
+    expect(warning?.textContent).toBe('⚠ Warning: Contains a program');
+    expect(row.querySelector('.torrent__summary')?.textContent).toBe(
+      '1080p · H.264 · 15 min…',
+    );
+    const details = row.querySelector<HTMLElement>('.torrent__inside-details');
+    expect(details?.hidden).toBe(true);
+    expect(details?.textContent).toBe('Audio: English (AAC stereo)');
 
-    draw(<TorrentRow {...props} />);
-    expect(row.querySelector('.torrent__warning')).toBeNull();
-    expect(
-      [...row.querySelectorAll('.torrent__fact')].map((p) => p.textContent),
-    ).toEqual(['1080p · H.264 · 15 min', 'Audio: English (AAC stereo)']);
+    // "…" opens the same area as the name.
+    const more = row.querySelector<HTMLButtonElement>('.torrent__more');
+    expect(more?.getAttribute('aria-label')).toBe(
+      'Show more: sound, subtitles and files',
+    );
+    expect(more?.getAttribute('aria-controls')).toBe(
+      row.querySelector('.torrent__toggle')?.getAttribute('aria-controls'),
+    );
+    more?.click();
+    expect(onToggle).toHaveBeenCalledOnce();
+
+    draw(
+      <TorrentRow
+        {...props}
+        expanded
+        torrent={sampleSummary({ inspection })}
+      />,
+    );
+    expect(warning?.textContent).toBe('⚠ Warning: Contains a program: a.exe.');
+    expect(details?.hidden).toBe(false);
+    expect(more?.textContent).toBe('Less');
+    expect(more?.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('shows nothing inside a failed torrent', () => {
+  it('keeps "…" before there are any facts', () => {
+    const row = draw(
+      <TorrentRow {...props} torrent={sampleSummary({ inspection: null })} />,
+    );
+    expect(row.querySelector('.torrent__fact')).toBeNull();
+    expect(row.querySelector('.torrent__more')?.textContent).toBe('…');
+  });
+
+  it('shows no facts for a failed torrent', () => {
     const row = draw(
       <TorrentRow {...props} torrent={sampleSummary({ state: 'error' })} />,
     );
-    expect(row.querySelector('.torrent__inside')).toBeNull();
+    expect(row.querySelector('.torrent__fact')).toBeNull();
+    expect(row.querySelector('.torrent__warning')).toBeNull();
   });
 
   it('offers Retry for a failed torrent and shows an action error', () => {

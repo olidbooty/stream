@@ -18,7 +18,7 @@ export const HELP_SECTIONS: Section[] = [
     items: [
       'Paste a magnet link and press Add magnet, or choose a .torrent file and press Upload.',
       'It appears in the list straight away. A magnet link shows “Connecting” until a peer sends its file list.',
-      'Within seconds it says what is inside: picture size, running time, and the languages of its sound and subtitles. A warning (⚠) means something is certainly wrong, such as a program pretending to be a video. Never open those.',
+      'Within seconds it says what is inside: picture size and running time. Press … (or the name) for its sound and subtitle languages and its files. A warning (⚠) means something is certainly wrong, such as a program pretending to be a video. Never open those.',
     ],
   },
   {
@@ -26,7 +26,7 @@ export const HELP_SECTIONS: Section[] = [
     items: [
       'Press Play on a torrent to watch its main video while it downloads. You can seek ahead; that part downloads first.',
       'The seek bar shows what is already downloaded in light grey, so you can see where you can jump to without waiting.',
-      'Press the torrent’s name to see its files. Each video has its own Play, and only the videos you play are downloaded, plus the next episode once the one playing is downloaded.',
+      'Press the torrent’s name or … to see its files. Each video has its own Play, and only the videos you play are downloaded, plus the next episode once the one playing is downloaded.',
       'When an episode ends, the next one starts after a 10-second countdown. Press Play now to start it straight away, or Cancel to stay.',
       'Subtitles with the same name as the video are in the player’s subtitles menu; the next episode keeps the language you picked. The speed menu plays from half to double speed.',
       'Keys while a video plays: Space or K to pause, the arrows to skip 5 s or change the volume, J and L to skip 10 s, M to mute, F for full screen, C for subtitles, and > or < for speed.',

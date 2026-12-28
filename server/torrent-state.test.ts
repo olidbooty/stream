@@ -115,6 +115,7 @@ describe('TorrentWatch', () => {
       uploadSpeed: torrent.uploadSpeed,
       state: 'downloading',
       errorMessage: null,
+      inspection: null,
     });
     watch.watch(torrent as unknown as Torrent, infoHash, snapshot);
     return torrent;

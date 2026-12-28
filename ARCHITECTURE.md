@@ -957,6 +957,48 @@ a Mac converted 1080p HEVC to H.264 at about half real time.
   by `Roku` in its User-Agent (`Roku/DVP-...`), the way Universal Media Server
   recognises one.
 
+### Looking inside a new torrent
+
+Step 4.6 (Decision #43). Seconds after a torrent is added, its row in the
+page says what it holds: picture size, codecs, running time, and audio and
+subtitle languages, with a warning only for problems that are certain.
+
+- **From the file list** (`server/file-warnings.ts`), known with the
+  metadata, before anything downloads: a program named like a video
+  (`Film.mkv.exe`), a program named as a codec or player installer, any other
+  program (`.exe`, `.scr`, `.bat`, `.lnk`, `.dmg` and the like), archives
+  with no video, and a torrent whose every video is a sample. A torrent with
+  no video at all (music, an ISO) gets a plain note, not a warning. Nothing
+  that is only a hint, such as a low bitrate, is judged: a warning that turns
+  out wrong teaches people to skip them.
+- **From the video's header** (`server/media-header.ts`): MKV and WebM keep
+  their track list and running time at the start; MP4 and MOV keep theirs
+  (`moov`) at the start or the end. Reads are made in 64 KiB blocks through
+  WebTorrent's read streams, so only those pieces are fetched first, as when
+  playing; an MP4 with its index at the end costs one more read there. The
+  answer is in ffprobe's names and shapes (`ProbedStream`), and
+  `server/media-header.test.ts` checks it against ffprobe on files ffmpeg
+  makes, so the page and the Roku marks can't describe one file in two ways.
+- **When it runs** (`server/torrent-inspect.ts`): the main video only, when
+  the summary is built (every second, so lookups are cheap and start the read
+  in the background), not while the torrent is paused or still checking its
+  data. A read that takes over 60 seconds gives up with "Couldn't check the
+  video yet", never a warning, and is tried again after 10 minutes, or at
+  once when the file is complete. Other containers (AVI, TS, ...) are filled
+  in from ffprobe once complete, when it is installed.
+- **Roku marks.** The `CodecProbe` keeps what a header said, and uses it for
+  the Roku marks until ffprobe has read the whole file (Decision #41), so an
+  HEVC file with no tag in its name is marked within seconds of being added.
+- **Where it shows.** `inspection` on every torrent summary (list and event
+  stream). A closed tile stays small: one line of facts (picture, codec,
+  running time), cut with an ellipsis, and a few words per warning. Its "…"
+  button, like the name, opens the tile, which then shows the full warnings,
+  the sound and subtitle tracks and the file list. The tile's ▸ arrow is gone,
+  so "…" is the one cue that there is more. Drawn by `TorrentInside` and
+  `TorrentInsideDetails`; the words come from `client/src/inside.ts`.
+  Subtitles inside a file are listed with a note that they show in VLC, not
+  in the browser.
+
 ### Finding the server by name (mDNS)
 
 Step 5.2 (Decision #40). So nobody has to look up the machine's IP address,
@@ -1182,3 +1224,4 @@ design stays next to the code.
 | 40 | How other devices find the server without its IP address | Decided | mDNS: answer lookups of `stream.local` (or `stream-2.local` if taken) on UDP 5353, hand-written on `node:dgram` with `dns-packet` for the messages, only on LAN networks; on by default, `MDNS=0` turns it off. A QR code of the LAN IP address is printed at startup as the fallback for devices that can't resolve `.local`. Port stays 1234. See [Finding the server by name](#finding-the-server-by-name-mdns) |
 | 41 | How to warn about files a Roku can't play | Decided | Mark them, don't convert them (converting live ran at about half real time on the owner's Mac). Guess from the file name, then use ffprobe's answer once the file is complete, if ffprobe is installed. Show it in the page for every video, and in DLNA only to a Roku (User-Agent), since VLC plays these files. See [Marking files for a Roku](#marking-files-for-a-roku) |
 | 42 | Streaming a folder of the user's own videos | Decided | `MEDIA_DIR`, off when unset; read-only, never inside or around `DOWNLOAD_DIR`; rescanned when asked, at most every 30 seconds, rather than watched; symbolic links skipped and files addressed by an id from the scan; set only by the environment, not in Settings. Listed on the page, in `/tv.m3u` and as a DLNA folder. Step 5.3. See [Your own media folder](#your-own-media-folder) |
+| 43 | How to read what's inside a torrent before it downloads | Decided | An own MKV/MP4 header reader in TypeScript, no new dependency, reading through WebTorrent's read streams (the first piece, and one near the end for an MP4 indexed there), answering in ffprobe's names so the Roku marks use it until ffprobe has read the whole file. Rejected: ffprobe on the stream URL (optional, and missing in Docker) and mediainfo.js (megabytes of WebAssembly). Warning colour only for what the file list makes certain; everything else plain facts, and "Couldn't check the video yet" after 60 seconds. Step 4.6. See [Looking inside a new torrent](#looking-inside-a-new-torrent) |

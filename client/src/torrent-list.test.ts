@@ -156,7 +156,7 @@ describe('torrentList', () => {
       list.update([sampleSummary()]);
       const { toggle, files } = row();
       expect(files.hidden).toBe(true);
-      expect(toggle.getAttribute('aria-controls')).toBe(files.id);
+      expect(toggle.getAttribute('aria-controls')).toContain(files.id);
 
       toggle.click();
 

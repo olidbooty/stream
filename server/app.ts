@@ -10,6 +10,7 @@ import { MediaFolder, mediaRouter } from './media-folder.js';
 import type { SavedTorrent, SavedTorrents } from './saved-torrents.js';
 import { activeDiskLimit, SettingsStore } from './settings.js';
 import { settingsRouter } from './settings-api.js';
+import { Inspector } from './torrent-inspect.js';
 import { torrentsRouter } from './torrents-api.js';
 import { tvRouter } from './tv-playlist.js';
 
@@ -81,7 +82,15 @@ export function createApp({
   });
   app.use(
     '/api/torrents',
-    torrentsRouter({ client, downloadDir, saved, restore, disk, probe }),
+    torrentsRouter({
+      client,
+      downloadDir,
+      saved,
+      restore,
+      disk,
+      probe,
+      inspector: new Inspector({ probe }),
+    }),
   );
   app.use(settingsRouter({ settings, disk }));
   app.use(leftoversRouter({ client, downloadDir }));

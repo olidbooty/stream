@@ -43,6 +43,9 @@ export interface FakeFileOptions {
   // Where the file starts in the torrent. simulateMetadata() sets it from the
   // files before it, like the real client.
   offset?: number;
+  // The file's bytes, for tests that read real media (step 4.6). Without it
+  // a read gives fakeFileBytes(), and length is required.
+  content?: Uint8Array;
 }
 
 // A small stand-in for the `mime` package the real client uses.
@@ -106,10 +109,12 @@ export class FakeFile {
   streamedTo: HTMLMediaElement | null = null;
   // Every stream createReadStream() opened, with the range it was asked for.
   readStreams: FakeReadStream[] = [];
+  private readonly content?: Uint8Array;
 
   constructor({
     name,
-    length = 0,
+    content,
+    length = content?.length ?? 0,
     path = name,
     type = typeOf(name),
     available = length,
@@ -122,6 +127,7 @@ export class FakeFile {
     this.type = type;
     this.available = available;
     this.done = length === 0;
+    this.content = content;
   }
 
   // Like the real file, a falsy `end` (including 0) reads to the end of the
@@ -139,7 +145,11 @@ export class FakeFile {
         );
         // Past `available`: wait forever, until the stream is destroyed.
         if (position >= stop) return;
-        stream.push(fakeFileBytes(position, stop));
+        stream.push(
+          this.content
+            ? Buffer.from(this.content.subarray(position, stop))
+            : fakeFileBytes(position, stop),
+        );
         position = stop;
       },
     });

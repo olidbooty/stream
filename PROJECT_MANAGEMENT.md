@@ -77,7 +77,7 @@ depends on it moves earlier or later to match.
 | M2 - Setup: frontend, network & testing | 1.4–1.10 | Vite, LAN access, Vitest, smoke tests, WebTorrent mock, TypeScript migration |
 | M3 - WebTorrent on the server | 2.1–2.8 | Node WebTorrent client, torrent API, metadata, live swarm state, frontend, peer connectivity, component gallery, in-app how-to guide |
 | M4 - Playback | 3.1–3.15 | Picking the media file, HTTP range streaming, piece prioritisation, `<video>` playback, pause and resume, buffer health, the move to Preact and custom player controls, a VLC playlist and DLNA browsing for the TV, next-episode download, episode names and play-next |
-| M5 - Codecs & storage hardening | 4.1–4.5 | Codec audit, unsupported-format errors, disk limits and cleanup, optional native ffmpeg and Playwright e2e |
+| M5 - Codecs & storage hardening | 4.1–4.6 | Codec audit, unsupported-format errors, disk limits and cleanup, optional native ffmpeg, Playwright e2e, and showing what a torrent holds as it is added |
 | M6 - Always on: packaging & discovery | 5.1–5.3 | Docker image and compose file for a Pi or NAS, finding the server as `stream.local` and a QR code of its LAN address, streaming a folder of your own videos |
 
 The Dashboard shows live progress for each milestone.

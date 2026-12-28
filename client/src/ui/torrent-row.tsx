@@ -6,6 +6,7 @@ import { Button, LinkButton } from './button.js';
 import { useUniqueId } from './dom.js';
 import { ProgressBar } from './progress-bar.js';
 import { StateBadge } from './state-badge.js';
+import { TorrentInside, TorrentInsideDetails } from './torrent-inside.js';
 
 export interface TorrentRowProps {
   torrent: TorrentSummary;
@@ -54,6 +55,8 @@ export function TorrentRow({
   onTogglePause,
 }: TorrentRowProps) {
   const filesId = useUniqueId('files');
+  const detailsId = useUniqueId('inside');
+  const controls = `${detailsId} ${filesId}`;
   const failed = torrent.state === 'error';
   const playable = !failed && torrent.mainFile !== null;
   return (
@@ -67,7 +70,7 @@ export function TorrentRow({
           class="torrent__toggle"
           type="button"
           aria-expanded={expanded}
-          aria-controls={filesId}
+          aria-controls={controls}
           onClick={onToggle}
         >
           {/* A magnet link has no name until its metadata arrives. */}
@@ -77,6 +80,26 @@ export function TorrentRow({
       </div>
       <ProgressBar label="Download progress" fraction={torrent.progress} />
       <p class="torrent__stats">{stats(torrent)}</p>
+      <TorrentInside
+        inspection={failed ? null : torrent.inspection}
+        expanded={expanded}
+        more={
+          // The tile's second way in: "…" says there is more, without a
+          // second arrow. Opens the same area as the name.
+          <button
+            class="torrent__more"
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={controls}
+            aria-label={
+              expanded ? 'Show less' : 'Show more: sound, subtitles and files'
+            }
+            onClick={onToggle}
+          >
+            {expanded ? 'Less' : '…'}
+          </button>
+        }
+      />
       <p class="torrent__error" hidden={!failed}>
         {failed ? (torrent.errorMessage ?? '') : ''}
       </p>
@@ -106,6 +129,11 @@ export function TorrentRow({
           Remove
         </Button>
       </div>
+      <TorrentInsideDetails
+        id={detailsId}
+        hidden={!expanded}
+        inspection={failed ? null : torrent.inspection}
+      />
       <div class="torrent__files" id={filesId} hidden={!expanded}>
         {files}
       </div>

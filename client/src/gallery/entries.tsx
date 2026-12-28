@@ -17,7 +17,12 @@ import {
   pictureMissingProblem,
 } from '../media-error.js';
 import { mediaList } from '../media-list.js';
-import { sampleDetail, sampleSummary } from '../sample-data.js';
+import {
+  sampleDetail,
+  sampleInspection,
+  sampleSummary,
+  sampleTrack,
+} from '../sample-data.js';
 import { settingsPanel } from '../settings-panel.js';
 import { torrentForm } from '../torrent-form.js';
 import { torrentList } from '../torrent-list.js';
@@ -111,6 +116,52 @@ const pendingMagnet = sampleSummary({
   downloadSpeed: 0,
   uploadSpeed: 0,
   state: 'connecting',
+  inspection: null,
+});
+
+// A season pack whose first episode's header has been read (step 4.6).
+const season = sampleSummary({
+  name: 'Made Up Show S01 1080p',
+  inspection: sampleInspection({
+    mainVideos: 8,
+    video: {
+      index: 0,
+      check: 'done',
+      duration: 2_820,
+      tracks: [
+        sampleTrack({
+          type: 'video',
+          codec: 'hevc',
+          profile: 'Main 10',
+          width: 1920,
+          height: 1080,
+        }),
+        sampleTrack({ codec: 'eac3', channels: 6, language: 'eng' }),
+        sampleTrack({
+          codec: 'aac',
+          channels: 2,
+          language: 'jpn',
+          default: false,
+        }),
+        sampleTrack({
+          type: 'subtitle',
+          codec: 'subrip',
+          language: 'eng',
+        }),
+        sampleTrack({
+          type: 'subtitle',
+          codec: 'subrip',
+          language: 'eng',
+          forced: true,
+        }),
+        sampleTrack({
+          type: 'subtitle',
+          codec: 'hdmv_pgs_subtitle',
+          language: 'spa',
+        }),
+      ],
+    },
+  }),
 });
 
 const failed = sampleSummary({
@@ -533,6 +584,66 @@ export const entries: GalleryEntry[] = [
     component: 'Torrent row',
     state: 'seeding',
     render: () => row(seeding),
+  },
+  // Step 4.6: what a torrent holds, as soon as it is added.
+  {
+    component: 'Torrent row',
+    state: 'checking what is inside',
+    render: () =>
+      row(
+        sampleSummary({
+          progress: 0,
+          inspection: sampleInspection({
+            video: { index: 1, check: 'checking', duration: null, tracks: [] },
+          }),
+        }),
+      ),
+  },
+  {
+    component: 'Torrent row',
+    state: 'season with languages and subtitles',
+    render: () => row(season),
+  },
+  {
+    component: 'Torrent row',
+    state: 'season, opened',
+    render: () =>
+      row(season, {
+        expanded: true,
+        files: <FileList detail={sampleDetail()} />,
+      }),
+  },
+  {
+    component: 'Torrent row',
+    state: "warnings, couldn't check yet",
+    render: () =>
+      row(
+        sampleSummary({
+          name: 'Film.2026.1080p.WEB',
+          progress: 0,
+          numPeers: 1,
+          downloadSpeed: 0,
+          inspection: sampleInspection({
+            warnings: [
+              {
+                kind: 'codecInstaller',
+                level: 'warning',
+                short: 'Asks you to install a program',
+                message:
+                  'Asks you to install a program to play it (Codec Setup.exe). Videos never need one; it is likely malware.',
+              },
+              {
+                kind: 'sampleOnly',
+                level: 'warning',
+                short: 'Only a sample',
+                message:
+                  'Only a sample: every video in it is named as a sample clip.',
+              },
+            ],
+            video: { index: 0, check: 'unknown', duration: null, tracks: [] },
+          }),
+        }),
+      ),
   },
   {
     component: 'Torrent row',

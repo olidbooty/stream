@@ -19,7 +19,7 @@ access if the link doesn't open for you.
 
 ## The tracker
 
-The spreadsheet has four tabs:
+The spreadsheet has seven tabs:
 
 - **Dashboard**: progress per milestone and priority, the planned finish date,
   and counts of overdue and late steps. Every number is calculated, so nothing
@@ -30,6 +30,11 @@ The spreadsheet has four tabs:
   Tracker row for row.
 - **Risks & Decisions**: open questions, the steps they affect, and the step
   each one must be decided before.
+- **Feature Ideas**: unplanned ideas scored for interest, novelty and
+  usefulness. A picked idea becomes a Tracker step and its Status says which.
+- **Startup Options**: ways to package and start the server, scored the same
+  way.
+- **Bugs**: problems found after a step was merged, with their status.
 
 ### Tracker columns
 
@@ -79,6 +84,7 @@ depends on it moves earlier or later to match.
 | M4 - Playback | 3.1–3.15 | Picking the media file, HTTP range streaming, piece prioritisation, `<video>` playback, pause and resume, buffer health, the move to Preact and custom player controls, a VLC playlist and DLNA browsing for the TV, next-episode download, episode names and play-next |
 | M5 - Codecs & storage hardening | 4.1–4.6 | Codec audit, unsupported-format errors, disk limits and cleanup, optional native ffmpeg, Playwright e2e, and showing what a torrent holds as it is added |
 | M6 - Always on: packaging & discovery | 5.1–5.3 | Docker image and compose file for a Pi or NAS, finding the server as `stream.local` and a QR code of its LAN address, streaming a folder of your own videos |
+| M7 - Finding torrents | 6.0–6.7 | Searching for torrents from one page in stream, with Prowlarr run by stream out of sight and its indexers chosen in Settings (planned, not started) |
 
 The Dashboard shows live progress for each milestone.
 

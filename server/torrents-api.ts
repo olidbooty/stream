@@ -294,6 +294,19 @@ function sendError(
   res.status(status).json({ error, ...extra });
 }
 
+// What adding a torrent gives: its summary, or the error to answer with.
+export type AddOutcome =
+  | { torrent: TorrentSummary }
+  | { status: number; error: string; extra?: object };
+
+// The router, and the add path for other routers to use (step 6.1).
+export type TorrentsRouter = Router & {
+  add: (torrentId: string | Uint8Array) => Promise<AddOutcome>;
+  // The info hashes of every torrent in the list, to mark search results
+  // that are already added.
+  has: (infoHash: string) => boolean;
+};
+
 export function torrentsRouter({
   client,
   downloadDir,
@@ -303,7 +316,7 @@ export function torrentsRouter({
   disk,
   probe,
   inspector,
-}: TorrentsRouterOptions): Router {
+}: TorrentsRouterOptions): TorrentsRouter {
   const router = Router();
   const watch = new TorrentWatch(client);
   // For saving: when each torrent was added and its filtered magnet link. The
@@ -420,6 +433,41 @@ export function torrentsRouter({
     start(filtered.torrent, entry);
   }
 
+  // The checks and the add itself, shared by POST / and by the search API's
+  // add (step 6.1), so a torrent from a search result is treated exactly like
+  // one pasted or uploaded.
+  const add = async (torrentId: string | Uint8Array): Promise<AddOutcome> => {
+    let parsed: ParsedTorrent;
+    try {
+      parsed = await parseTorrent(torrentId);
+    } catch {
+      return { status: 400, error: 'Not a valid .torrent file' };
+    }
+    // Decision #11: drop xs= and trackers or web seeds on local addresses.
+    const filtered = filterSources(parsed);
+    parsed = filtered.torrent;
+    if (filtered.dropped.length > 0) {
+      console.warn(
+        `torrent ${parsed.infoHash}: ignoring sources the server must not contact:`,
+        filtered.dropped.join(', '),
+      );
+    }
+
+    const existing = findTorrent(parsed.infoHash);
+    if (existing) {
+      return {
+        status: 409,
+        error: 'This torrent has already been added',
+        extra: { torrent: summarize(existing, tracking) },
+      };
+    }
+
+    if (disk?.reached()) return { status: 507, error: DISK_LIMIT_MESSAGE };
+
+    const torrent = start(parsed);
+    return { torrent: summarize(torrent, tracking, parsed) };
+  };
+
   const list = (): TorrentSummary[] => [
     ...client.torrents.map((torrent) => summarize(torrent, tracking)),
     ...watch.failed(),
@@ -479,36 +527,14 @@ export function torrentsRouter({
         );
       }
 
-      let parsed: ParsedTorrent;
-      try {
-        parsed = await parseTorrent(torrentId);
-      } catch {
-        return sendError(res, 400, 'Not a valid .torrent file');
+      const added = await add(torrentId);
+      if ('error' in added) {
+        return sendError(res, added.status, added.error, added.extra);
       }
-      // Decision #11: drop xs= and trackers or web seeds on local addresses.
-      const filtered = filterSources(parsed);
-      parsed = filtered.torrent;
-      if (filtered.dropped.length > 0) {
-        console.warn(
-          `torrent ${parsed.infoHash}: ignoring sources the server must not contact:`,
-          filtered.dropped.join(', '),
-        );
-      }
-
-      const existing = findTorrent(parsed.infoHash);
-      if (existing) {
-        return sendError(res, 409, 'This torrent has already been added', {
-          torrent: summarize(existing, tracking),
-        });
-      }
-
-      if (disk?.reached()) return sendError(res, 507, DISK_LIMIT_MESSAGE);
-
-      const torrent = start(parsed);
       res
         .status(201)
-        .location(`${req.baseUrl}/${parsed.infoHash}`)
-        .json(summarize(torrent, tracking, parsed));
+        .location(`${req.baseUrl}/${added.torrent.infoHash}`)
+        .json(added.torrent);
     },
   );
 
@@ -691,5 +717,10 @@ export function torrentsRouter({
   };
   router.use(onError);
 
-  return router;
+  return Object.assign(router, {
+    add,
+    has: (infoHash: string) =>
+      findTorrent(infoHash.toLowerCase()) !== undefined ||
+      watch.getFailed(infoHash.toLowerCase()) !== undefined,
+  });
 }

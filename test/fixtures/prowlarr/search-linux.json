@@ -1,0 +1,428 @@
+[
+  {
+    "guid": "magnet:?xt=urn:btih:0E61F5A819E19693C3A6CF8DC27E377CF227A24D&dn=debian-13.8.0-source-DLBD-3.iso&tr=http%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce&tr=udp%3A%2F%2Ftracker.auctor.tv%3A6969%2Fannounce&tr=udp%3A%2F%2Fopentracker.i2p.rocks%3A6969%2Fannounce&tr=https%3A%2F%2Fopentracker.i2p.rocks%3A443%2Fannounce&tr=udp%3A%2F%2Fopen.demonii.com%3A1337%2Fannounce&tr=udp%3A%2F%2Ftracker.openbittorrent.com%3A6969%2Fannounce&tr=http%3A%2F%2Ftracker.openbittorrent.com%3A80%2Fannounce&tr=udp%3A%2F%2Fopen.stealth.si%3A80%2Fannounce&tr=udp%3A%2F%2Ftracker.torrent.eu.org%3A451%2Fannounce&tr=udp%3A%2F%2Ftracker.moeking.me%3A6969%2Fannounce&tr=udp%3A%2F%2Fexplodie.org%3A6969%2Fannounce&tr=udp%3A%2F%2Fexodus.desync.com%3A6969%2Fannounce&tr=udp%3A%2F%2Fuploads.gamecoast.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker1.bt.moack.co.kr%3A80%2Fannounce&tr=udp%3A%2F%2Ftracker.tiny-vps.com%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker.theoks.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker.skyts.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker-udp.gbitt.info%3A80%2Fannounce&tr=udp%3A%2F%2Fopen.tracker.ink%3A6969%2Fannounce&tr=udp%3A%2F%2Fmovies.zsw.ca%3A6969%2Fannounce",
+    "age": 4,
+    "ageHours": 109.4984013175,
+    "ageMinutes": 6569.904080366667,
+    "size": 5798205849,
+    "grabs": 11,
+    "indexerId": 1,
+    "indexer": "LinuxTracker",
+    "title": "debian-13.8.0-source-DLBD-3.iso",
+    "sortTitle": "debian 13 8 0 source dlbd 3 iso",
+    "imdbId": 0,
+    "tmdbId": 0,
+    "tvdbId": 0,
+    "tvMazeId": 0,
+    "publishDate": "2026-12-24T07:00:00Z",
+    "infoUrl": "https://linuxtracker.org/torrents/0e61f5a819e19693c3a6cf8dc27e377cf227a24d/",
+    "indexerFlags": ["freeleech"],
+    "categories": [
+      {
+        "id": 4020,
+        "name": "PC/ISO",
+        "subCategories": []
+      },
+      {
+        "id": 100128,
+        "subCategories": []
+      }
+    ],
+    "magnetUrl": "http://127.0.0.1:9696/1/download?apikey=REDACTED_KEY&link=SHORTENED-2107-CHARS-OF-PROWLARR-BASE64&file=debian-13.8.0-source-DLBD-3.iso",
+    "infoHash": "0e61f5a819e19693c3a6cf8dc27e377cf227a24d",
+    "seeders": 8,
+    "leechers": 0,
+    "protocol": "torrent",
+    "fileName": "debian-13.8.0-source-DLBD-3.iso.torrent"
+  },
+  {
+    "guid": "magnet:?xt=urn:btih:828E3D6045E75681ABA84BC0B282797478454D4B&dn=debian-13.8.0-source-DLBD-2.iso&tr=http%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce&tr=udp%3A%2F%2Ftracker.auctor.tv%3A6969%2Fannounce&tr=udp%3A%2F%2Fopentracker.i2p.rocks%3A6969%2Fannounce&tr=https%3A%2F%2Fopentracker.i2p.rocks%3A443%2Fannounce&tr=udp%3A%2F%2Fopen.demonii.com%3A1337%2Fannounce&tr=udp%3A%2F%2Ftracker.openbittorrent.com%3A6969%2Fannounce&tr=http%3A%2F%2Ftracker.openbittorrent.com%3A80%2Fannounce&tr=udp%3A%2F%2Fopen.stealth.si%3A80%2Fannounce&tr=udp%3A%2F%2Ftracker.torrent.eu.org%3A451%2Fannounce&tr=udp%3A%2F%2Ftracker.moeking.me%3A6969%2Fannounce&tr=udp%3A%2F%2Fexplodie.org%3A6969%2Fannounce&tr=udp%3A%2F%2Fexodus.desync.com%3A6969%2Fannounce&tr=udp%3A%2F%2Fuploads.gamecoast.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker1.bt.moack.co.kr%3A80%2Fannounce&tr=udp%3A%2F%2Ftracker.tiny-vps.com%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker.theoks.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker.skyts.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker-udp.gbitt.info%3A80%2Fannounce&tr=udp%3A%2F%2Fopen.tracker.ink%3A6969%2Fannounce&tr=udp%3A%2F%2Fmovies.zsw.ca%3A6969%2Fannounce",
+    "age": 4,
+    "ageHours": 109.49840469583333,
+    "ageMinutes": 6569.90428175,
+    "size": 47996259532,
+    "grabs": 8,
+    "indexerId": 1,
+    "indexer": "LinuxTracker",
+    "title": "debian-13.8.0-source-DLBD-2.iso",
+    "sortTitle": "debian 13 8 0 source dlbd 2 iso",
+    "imdbId": 0,
+    "tmdbId": 0,
+    "tvdbId": 0,
+    "tvMazeId": 0,
+    "publishDate": "2026-12-24T07:00:00Z",
+    "infoUrl": "https://linuxtracker.org/torrents/828e3d6045e75681aba84bc0b282797478454d4b/",
+    "indexerFlags": ["freeleech"],
+    "categories": [
+      {
+        "id": 4020,
+        "name": "PC/ISO",
+        "subCategories": []
+      },
+      {
+        "id": 100128,
+        "subCategories": []
+      }
+    ],
+    "magnetUrl": "http://127.0.0.1:9696/1/download?apikey=REDACTED_KEY&link=SHORTENED-2107-CHARS-OF-PROWLARR-BASE64&file=debian-13.8.0-source-DLBD-2.iso",
+    "infoHash": "828e3d6045e75681aba84bc0b282797478454d4b",
+    "seeders": 7,
+    "leechers": 0,
+    "protocol": "torrent",
+    "fileName": "debian-13.8.0-source-DLBD-2.iso.torrent"
+  },
+  {
+    "guid": "magnet:?xt=urn:btih:8F2FB2337928E14293853701662179E0D5BE036A&dn=debian-13.8.0-source-DLBD-1.iso&tr=http%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce&tr=udp%3A%2F%2Ftracker.auctor.tv%3A6969%2Fannounce&tr=udp%3A%2F%2Fopentracker.i2p.rocks%3A6969%2Fannounce&tr=https%3A%2F%2Fopentracker.i2p.rocks%3A443%2Fannounce&tr=udp%3A%2F%2Fopen.demonii.com%3A1337%2Fannounce&tr=udp%3A%2F%2Ftracker.openbittorrent.com%3A6969%2Fannounce&tr=http%3A%2F%2Ftracker.openbittorrent.com%3A80%2Fannounce&tr=udp%3A%2F%2Fopen.stealth.si%3A80%2Fannounce&tr=udp%3A%2F%2Ftracker.torrent.eu.org%3A451%2Fannounce&tr=udp%3A%2F%2Ftracker.moeking.me%3A6969%2Fannounce&tr=udp%3A%2F%2Fexplodie.org%3A6969%2Fannounce&tr=udp%3A%2F%2Fexodus.desync.com%3A6969%2Fannounce&tr=udp%3A%2F%2Fuploads.gamecoast.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker1.bt.moack.co.kr%3A80%2Fannounce&tr=udp%3A%2F%2Ftracker.tiny-vps.com%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker.theoks.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker.skyts.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker-udp.gbitt.info%3A80%2Fannounce&tr=udp%3A%2F%2Fopen.tracker.ink%3A6969%2Fannounce&tr=udp%3A%2F%2Fmovies.zsw.ca%3A6969%2Fannounce",
+    "age": 4,
+    "ageHours": 109.49840510194444,
+    "ageMinutes": 6569.904306133333,
+    "size": 47996259532,
+    "grabs": 8,
+    "indexerId": 1,
+    "indexer": "LinuxTracker",
+    "title": "debian-13.8.0-source-DLBD-1.iso",
+    "sortTitle": "debian 13 8 0 source dlbd 1 iso",
+    "imdbId": 0,
+    "tmdbId": 0,
+    "tvdbId": 0,
+    "tvMazeId": 0,
+    "publishDate": "2026-12-24T07:00:00Z",
+    "infoUrl": "https://linuxtracker.org/torrents/8f2fb2337928e14293853701662179e0d5be036a/",
+    "indexerFlags": ["freeleech"],
+    "categories": [
+      {
+        "id": 4020,
+        "name": "PC/ISO",
+        "subCategories": []
+      },
+      {
+        "id": 100128,
+        "subCategories": []
+      }
+    ],
+    "magnetUrl": "http://127.0.0.1:9696/1/download?apikey=REDACTED_KEY&link=SHORTENED-2107-CHARS-OF-PROWLARR-BASE64&file=debian-13.8.0-source-DLBD-1.iso",
+    "infoHash": "8f2fb2337928e14293853701662179e0d5be036a",
+    "seeders": 7,
+    "leechers": 0,
+    "protocol": "torrent",
+    "fileName": "debian-13.8.0-source-DLBD-1.iso.torrent"
+  },
+  {
+    "guid": "magnet:?xt=urn:btih:D475EC705555CADFD2EB9434292DA81EF09B6E29&dn=debian-13.8.0-amd64-DLBD-3.iso&tr=http%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce&tr=udp%3A%2F%2Ftracker.auctor.tv%3A6969%2Fannounce&tr=udp%3A%2F%2Fopentracker.i2p.rocks%3A6969%2Fannounce&tr=https%3A%2F%2Fopentracker.i2p.rocks%3A443%2Fannounce&tr=udp%3A%2F%2Fopen.demonii.com%3A1337%2Fannounce&tr=udp%3A%2F%2Ftracker.openbittorrent.com%3A6969%2Fannounce&tr=http%3A%2F%2Ftracker.openbittorrent.com%3A80%2Fannounce&tr=udp%3A%2F%2Fopen.stealth.si%3A80%2Fannounce&tr=udp%3A%2F%2Ftracker.torrent.eu.org%3A451%2Fannounce&tr=udp%3A%2F%2Ftracker.moeking.me%3A6969%2Fannounce&tr=udp%3A%2F%2Fexplodie.org%3A6969%2Fannounce&tr=udp%3A%2F%2Fexodus.desync.com%3A6969%2Fannounce&tr=udp%3A%2F%2Fuploads.gamecoast.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker1.bt.moack.co.kr%3A80%2Fannounce&tr=udp%3A%2F%2Ftracker.tiny-vps.com%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker.theoks.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker.skyts.net%3A6969%2Fannounce&tr=udp%3A%2F%2Ftracker-udp.gbitt.info%3A80%2Fannounce&tr=udp%3A%2F%2Fopen.tracker.ink%3A6969%2Fannounce&tr=udp%3A%2F%2Fmovies.zsw.ca%3A6969%2Fannounce",
+    "age": 4,
+    "ageHours": 109.49840513027777,
+    "ageMinutes": 6569.904307833333,
+    "size": 26199300505,
+    "grabs": 9,
+    "indexerId": 1,
+    "indexer": "LinuxTracker",
+    "title": "debian-13.8.0-amd64-DLBD-3.iso",
+    "sortTitle": "debian 13 8 0 amd64 dlbd 3 iso",
+    "imdbId": 0,
+    "tmdbId": 0,
+    "tvdbId": 0,
+    "tvMazeId": 0,
+    "publishDate": "2026-12-24T07:00:00Z",
+    "infoUrl": "https://linuxtracker.org/torrents/d475ec705555cadfd2eb9434292da81ef09b6e29/",
+    "indexerFlags": ["freeleech"],
+    "categories": [
+      {
+        "id": 4020,
+        "name": "PC/ISO",
+        "subCategories": []
+      },
+      {
+        "id": 100128,
+        "subCategories": []
+      }
+    ],
+    "magnetUrl": "http://127.0.0.1:9696/1/download?apikey=REDACTED_KEY&link=SHORTENED-2080-CHARS-OF-PROWLARR-BASE64&file=debian-13.8.0-amd64-DLBD-3.iso",
+    "infoHash": "d475ec705555cadfd2eb9434292da81ef09b6e29",
+    "seeders": 8,
+    "leechers": 0,
+    "protocol": "torrent",
+    "fileName": "debian-13.8.0-amd64-DLBD-3.iso.torrent"
+  },
+  {
+    "guid": "magnet:?xt=urn:btih:94ceb03a8b80f897eaf39d182dfccffc658ac650",
+    "age": 88,
+    "ageHours": 2127.708127868889,
+    "ageMinutes": 127662.48767213333,
+    "size": 457250673,
+    "grabs": 1,
+    "indexerId": 2,
+    "indexer": "TorrentsCSV",
+    "title": "debian-wiiu-2025-03-24",
+    "sortTitle": "debian wiiu 2025 03 24",
+    "imdbId": 0,
+    "tmdbId": 0,
+    "tvdbId": 0,
+    "tvMazeId": 0,
+    "publishDate": "2026-10-01T04:47:25Z",
+    "infoUrl": "https://torrents-csv.com/search?q=debian-wiiu-2025-03-24",
+    "indexerFlags": ["freeleech"],
+    "categories": [
+      {
+        "id": 8000,
+        "name": "Other",
+        "subCategories": [
+          {
+            "id": 8010,
+            "name": "Other/Misc",
+            "subCategories": []
+          },
+          {
+            "id": 8020,
+            "name": "Other/Hashed",
+            "subCategories": []
+          }
+        ]
+      }
+    ],
+    "infoHash": "94ceb03a8b80f897eaf39d182dfccffc658ac650",
+    "seeders": 4,
+    "leechers": 0,
+    "protocol": "torrent",
+    "fileName": "debian-wiiu-2025-03-24.torrent"
+  },
+  {
+    "guid": "https://knaben.xyz/thepiratebay/description.php?id=74415791",
+    "age": 1072,
+    "ageHours": 25749.498406020557,
+    "ageMinutes": 1544969.90436125,
+    "size": 3994319585,
+    "indexerId": 4,
+    "indexer": "Knaben",
+    "title": "debian-12.4.0-amd64-DVD-1.iso",
+    "sortTitle": "debian 12 4 0 amd64 dvd 1 iso",
+    "imdbId": 0,
+    "tmdbId": 0,
+    "tvdbId": 0,
+    "tvMazeId": 0,
+    "publishDate": "2024-01-20T23:00:00Z",
+    "infoUrl": "https://knaben.xyz/thepiratebay/description.php?id=74415791",
+    "indexerFlags": ["freeleech"],
+    "categories": [
+      {
+        "id": 4000,
+        "name": "PC",
+        "subCategories": [
+          {
+            "id": 4010,
+            "name": "PC/0day",
+            "subCategories": []
+          },
+          {
+            "id": 4020,
+            "name": "PC/ISO",
+            "subCategories": []
+          },
+          {
+            "id": 4030,
+            "name": "PC/Mac",
+            "subCategories": []
+          },
+          {
+            "id": 4040,
+            "name": "PC/Mobile-Other",
+            "subCategories": []
+          },
+          {
+            "id": 4050,
+            "name": "PC/Games",
+            "subCategories": []
+          },
+          {
+            "id": 4060,
+            "name": "PC/Mobile-iOS",
+            "subCategories": []
+          },
+          {
+            "id": 4070,
+            "name": "PC/Mobile-Android",
+            "subCategories": []
+          }
+        ]
+      },
+      {
+        "id": 4100000,
+        "subCategories": []
+      },
+      {
+        "id": 4020,
+        "name": "PC/ISO",
+        "subCategories": []
+      },
+      {
+        "id": 4104000,
+        "subCategories": []
+      }
+    ],
+    "magnetUrl": "http://127.0.0.1:9696/4/download?apikey=REDACTED_KEY&link=SHORTENED-1878-CHARS-OF-PROWLARR-BASE64&file=debian-12.4.0-amd64-DVD-1.iso",
+    "infoHash": "EADAF0EFEA39406914414D359E0EA16416409BD7",
+    "seeders": 7,
+    "leechers": 0,
+    "protocol": "torrent",
+    "fileName": "debian-12.4.0-amd64-DVD-1.iso.torrent"
+  },
+  {
+    "guid": "https://knaben.xyz/thepiratebay/description.php?id=72614907",
+    "age": 1182,
+    "ageHours": 28389.49840607639,
+    "ageMinutes": 1703369.9043645833,
+    "size": 3994319585,
+    "indexerId": 4,
+    "indexer": "Knaben",
+    "title": "debian-12.1.0-amd64-DVD-1.iso",
+    "sortTitle": "debian 12 1 0 amd64 dvd 1 iso",
+    "imdbId": 0,
+    "tmdbId": 0,
+    "tvdbId": 0,
+    "tvMazeId": 0,
+    "publishDate": "2023-10-02T23:00:00Z",
+    "infoUrl": "https://knaben.xyz/thepiratebay/description.php?id=72614907",
+    "indexerFlags": ["freeleech"],
+    "categories": [
+      {
+        "id": 4000,
+        "name": "PC",
+        "subCategories": [
+          {
+            "id": 4010,
+            "name": "PC/0day",
+            "subCategories": []
+          },
+          {
+            "id": 4020,
+            "name": "PC/ISO",
+            "subCategories": []
+          },
+          {
+            "id": 4030,
+            "name": "PC/Mac",
+            "subCategories": []
+          },
+          {
+            "id": 4040,
+            "name": "PC/Mobile-Other",
+            "subCategories": []
+          },
+          {
+            "id": 4050,
+            "name": "PC/Games",
+            "subCategories": []
+          },
+          {
+            "id": 4060,
+            "name": "PC/Mobile-iOS",
+            "subCategories": []
+          },
+          {
+            "id": 4070,
+            "name": "PC/Mobile-Android",
+            "subCategories": []
+          }
+        ]
+      },
+      {
+        "id": 4100000,
+        "subCategories": []
+      },
+      {
+        "id": 4020,
+        "name": "PC/ISO",
+        "subCategories": []
+      },
+      {
+        "id": 4104000,
+        "subCategories": []
+      }
+    ],
+    "magnetUrl": "http://127.0.0.1:9696/4/download?apikey=REDACTED_KEY&link=SHORTENED-1878-CHARS-OF-PROWLARR-BASE64&file=debian-12.1.0-amd64-DVD-1.iso",
+    "infoHash": "A06FC991462490C8E941C65C760FFC9F0C9A7AB0",
+    "seeders": 5,
+    "leechers": 1,
+    "protocol": "torrent",
+    "fileName": "debian-12.1.0-amd64-DVD-1.iso.torrent"
+  },
+  {
+    "guid": "https://knaben.xyz/thepiratebay/description.php?id=55195777",
+    "age": 1830,
+    "ageHours": 43941.498406133054,
+    "ageMinutes": 2636489.9043679833,
+    "size": 3897682821,
+    "indexerId": 4,
+    "indexer": "Knaben",
+    "title": "debian-11.2.0-amd64-DVD-1.iso",
+    "sortTitle": "debian 11 2 0 amd64 dvd 1 iso",
+    "imdbId": 0,
+    "tmdbId": 0,
+    "tvdbId": 0,
+    "tvMazeId": 0,
+    "publishDate": "2021-12-23T23:00:00Z",
+    "infoUrl": "https://knaben.xyz/thepiratebay/description.php?id=55195777",
+    "indexerFlags": ["freeleech"],
+    "categories": [
+      {
+        "id": 4000,
+        "name": "PC",
+        "subCategories": [
+          {
+            "id": 4010,
+            "name": "PC/0day",
+            "subCategories": []
+          },
+          {
+            "id": 4020,
+            "name": "PC/ISO",
+            "subCategories": []
+          },
+          {
+            "id": 4030,
+            "name": "PC/Mac",
+            "subCategories": []
+          },
+          {
+            "id": 4040,
+            "name": "PC/Mobile-Other",
+            "subCategories": []
+          },
+          {
+            "id": 4050,
+            "name": "PC/Games",
+            "subCategories": []
+          },
+          {
+            "id": 4060,
+            "name": "PC/Mobile-iOS",
+            "subCategories": []
+          },
+          {
+            "id": 4070,
+            "name": "PC/Mobile-Android",
+            "subCategories": []
+          }
+        ]
+      },
+      {
+        "id": 4100000,
+        "subCategories": []
+      },
+      {
+        "id": 4020,
+        "name": "PC/ISO",
+        "subCategories": []
+      },
+      {
+        "id": 4104000,
+        "subCategories": []
+      }
+    ],
+    "magnetUrl": "http://127.0.0.1:9696/4/download?apikey=REDACTED_KEY&link=SHORTENED-1878-CHARS-OF-PROWLARR-BASE64&file=debian-11.2.0-amd64-DVD-1.iso",
+    "infoHash": "C9A337562CB0360FD6F5AB40FD2B1B81D5325DBD",
+    "seeders": 2,
+    "leechers": 1,
+    "protocol": "torrent",
+    "fileName": "debian-11.2.0-amd64-DVD-1.iso.torrent"
+  }
+]

@@ -1,0 +1,597 @@
+[
+  {
+    "def": "0magnet",
+    "name": "0Magnet",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access 16mag.net, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "1337x",
+    "name": "1337x",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access 1337x.to, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "52bt",
+    "name": "52BT",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. Redirected to https://www.52btbt.icu/ from indexer request"
+  },
+  {
+    "def": "97d",
+    "name": "97D",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "acgrip",
+    "name": "ACG.RIP",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "anibt",
+    "name": "Anibt",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. This is typically caused by DNS/SSL issues. Check DNS settings, ensure IPv6 is working or disabled, consider using different DNS servers, or try a VPN/proxy if needed. See: 'https://wiki.servarr.com/prowlarr/troubleshooting#dns-ssl-connection-issues' The SSL connection could not be established, see inner exception."
+  },
+  {
+    "def": "Anidex",
+    "name": "Anidex",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. This is typically caused by DNS/SSL issues. Check DNS settings, ensure IPv6 is working or disabled, consider using different DNS servers, or try a VPN/proxy if needed. See: 'https://wiki.servarr.com/prowlarr/troubleshooting#dns-ssl-connection-issues' One or more errors occurred. (Connection refused) (Connection refused) (anidex.info:443)"
+  },
+  {
+    "def": "animetosho-xyz",
+    "name": "Anime Tosho",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "anisource",
+    "name": "AniSource",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer, indexer's server is unavailable. Try again later. HTTP request failed: [504:GatewayTimeout] [GET] at [https://asnet.pw/]"
+  },
+  {
+    "def": "bangumi-moe",
+    "name": "Bangumi Moe",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "bigfangroup",
+    "name": "BigFANGroup",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "blueroms",
+    "name": "BlueRoms",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "btdirectory",
+    "name": "BTdirectory",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access btmulu.net, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "btetree",
+    "name": "BT.etree",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access bt.etree.org, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "byrutor",
+    "name": "Byrutor",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. Unexpected response status Forbidden code from indexer request"
+  },
+  {
+    "def": "catorrent",
+    "name": "Catorrent",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "crackingpatching",
+    "name": "CrackingPatching",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. This is typically caused by DNS/SSL issues. Check DNS settings, ensure IPv6 is working or disabled, consider using different DNS servers, or try a VPN/proxy if needed. See: 'https://wiki.servarr.com/prowlarr/troubleshooting#dns-ssl-connection-issues' The request was aborted."
+  },
+  {
+    "def": "damagnet",
+    "name": "DaMagNet",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access damag.net, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "dmhy",
+    "name": "dmhy",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "ebookbay",
+    "name": "EBookBay",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. This is typically caused by DNS/SSL issues. Check DNS settings, ensure IPv6 is working or disabled, consider using different DNS servers, or try a VPN/proxy if needed. See: 'https://wiki.servarr.com/prowlarr/troubleshooting#dns-ssl-connection-issues' The SSL connection could not be established, see inner exception."
+  },
+  {
+    "def": "ehentai",
+    "name": "E-Hentai",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "extratorrent-st",
+    "name": "ExtraTorrent.st",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access extratorrent.st, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "filemood",
+    "name": "FileMood",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "freejavtorrent",
+    "name": "Free JAV Torrent",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access www.freejavtorrent.com, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "internetarchive",
+    "name": "Internet Archive",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer, indexer's server is unavailable. Try again later. Http request timed out"
+  },
+  {
+    "def": "kickasstorrents-to",
+    "name": "kickasstorrents.to",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access kickass.torrentbay.st, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "kickasstorrents-ws",
+    "name": "kickasstorrents.ws",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "Knaben",
+    "name": "Knaben",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "limetorrents",
+    "name": "LimeTorrents",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "linuxtracker",
+    "name": "LinuxTracker",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "mactorrentsdownload",
+    "name": "Mac Torrents Download",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "magnetcat",
+    "name": "Magnet Cat",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access magnetcatcat.com, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "magnetdownload",
+    "name": "MagnetDownload",
+    "ok": false,
+    "status": 0,
+    "msg": "TimeoutError: The operation was aborted due to timeout"
+  },
+  {
+    "def": "magnetissimo",
+    "name": "Magnetissimo (Local DHT)",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. This is typically caused by DNS/SSL issues. Check DNS settings, ensure IPv6 is working or disabled, consider using different DNS servers, or try a VPN/proxy if needed. See: 'https://wiki.servarr.com/prowlarr/troubleshooting#dns-ssl-connection-issues' One or more errors occurred. (Connection refused) (127.0.0.1:4000)"
+  },
+  {
+    "def": "megapeer",
+    "name": "MegaPeer",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access megapeer.vip, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "mikan",
+    "name": "Mikan",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "mixtapetorrent",
+    "name": "MixtapeTorrent",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "mypornclub",
+    "name": "MyPornClub",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. Unexpected response status Forbidden code from indexer request"
+  },
+  {
+    "def": "nekobt",
+    "name": "nekoBT",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "newstudio",
+    "name": "NewStudio",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. This is typically caused by DNS/SSL issues. Check DNS settings, ensure IPv6 is working or disabled, consider using different DNS servers, or try a VPN/proxy if needed. See: 'https://wiki.servarr.com/prowlarr/troubleshooting#dns-ssl-connection-issues' The SSL connection could not be established, see inner exception."
+  },
+  {
+    "def": "nipponsei",
+    "name": "Nipponsei",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "noname-club",
+    "name": "NoNaMe Club",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "nyaasi",
+    "name": "Nyaa.si",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "NZBIndex",
+    "name": "NZBIndex",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "onejav",
+    "name": "OneJAV",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access onejav.com, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "opensharing",
+    "name": "OpenSharing",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "pandacd",
+    "name": "PandaCD",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "pctorrent",
+    "name": "PC-torrent",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "plugintorrent",
+    "name": "plugintorrent",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "pornotorrent",
+    "name": "PornoTorrent",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "pornrips",
+    "name": "PornRips",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access pornrips.to, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "pornxlab",
+    "name": "PornXLab",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access www.pornxlab.com, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "postman",
+    "name": "Postman",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. This is typically caused by DNS/SSL issues. Check DNS settings, ensure IPv6 is working or disabled, consider using different DNS servers, or try a VPN/proxy if needed. See: 'https://wiki.servarr.com/prowlarr/troubleshooting#dns-ssl-connection-issues' nodename nor servname provided, or not known (tracker2.postman.i2p:80)"
+  },
+  {
+    "def": "rintornet",
+    "name": "RinTor.NeT",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "rutor",
+    "name": "RuTor",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "sexypics",
+    "name": "Sexy-Pics",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access www.sexy-pics.us, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "shanaproject",
+    "name": "Shana Project",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "showrss",
+    "name": "showRSS",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "skidrowrepack",
+    "name": "SkidrowRepack",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access skidrowrepack.com, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "sosulki",
+    "name": "sosulki",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "SubsPlease",
+    "name": "SubsPlease",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "sukebeinyaasi",
+    "name": "sukebei.nyaa.si",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "thepiratebay",
+    "name": "The Pirate Bay",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "tokyotosho",
+    "name": "Tokyo Toshokan",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "Torrent RSS Feed",
+    "name": "showRSS",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "Torrent RSS Feed",
+    "name": "Torrent RSS Feed",
+    "ok": false,
+    "status": 400,
+    "msg": "'Base Url' must not be empty.; must be valid URL that starts with http(s)://"
+  },
+  {
+    "def": "torrent-pirat",
+    "name": "torrent-pirat",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "torrent9",
+    "name": "Torrent9",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "torrentby",
+    "name": "torrent.by",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. This is typically caused by DNS/SSL issues. Check DNS settings, ensure IPv6 is working or disabled, consider using different DNS servers, or try a VPN/proxy if needed. See: 'https://wiki.servarr.com/prowlarr/troubleshooting#dns-ssl-connection-issues' An error occurred while sending the request."
+  },
+  {
+    "def": "torrentdownload",
+    "name": "TorrentDownload",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "torrentdownloads",
+    "name": "Torrent Downloads",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access www.torrentdownloads.pro, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "torrentkitty",
+    "name": "TorrentKitty",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "TorrentsCSV",
+    "name": "TorrentsCSV",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "torrentsome",
+    "name": "Torrentsome",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access torrentsome278.com, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "torrenttip",
+    "name": "Torrenttip",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access torrenttip258.top, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "u3c3",
+    "name": "U3C3",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "uindex",
+    "name": "Uindex",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access uindex.org, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "vsthouse",
+    "name": "VSTHouse",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to connect to indexer. Redirected to https://vsthouse.ru/search?q=2026&m=load&t=0&_ck=1 from indexer request"
+  },
+  {
+    "def": "vstorrent",
+    "name": "VSTorrent",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "vsttorrents",
+    "name": "VST Torrentz",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "world-torrent",
+    "name": "World-torrent",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "xxxclub",
+    "name": "XXXClub",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access xxxclub.to, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "xxxtor",
+    "name": "xxxtor",
+    "ok": false,
+    "status": 400,
+    "msg": "Unable to access xxxtor.com, blocked by CloudFlare Protection."
+  },
+  {
+    "def": "yts",
+    "name": "YTS",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  },
+  {
+    "def": "zamundalife",
+    "name": "Zamunda LIFE",
+    "ok": true,
+    "status": 200,
+    "msg": ""
+  }
+]

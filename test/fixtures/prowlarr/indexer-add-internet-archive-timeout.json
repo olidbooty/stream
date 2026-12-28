@@ -1,0 +1,8 @@
+[
+  {
+    "isWarning": false,
+    "propertyName": "",
+    "errorMessage": "Unable to connect to indexer, indexer's server is unavailable. Try again later. Http request timed out",
+    "severity": "error"
+  }
+]

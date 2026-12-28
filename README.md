@@ -252,6 +252,8 @@ The page uses this API, and scripts can too:
 | `GET /api/media` | The media folder (step 5.3): `{"on": true, "videos": [...]}`, each video with `id`, `name`, `path` (relative to `MEDIA_DIR`), `length`, `media`, `sample`, `episode`, `title`, its `subtitles` as `{id, language}` and `roku`. `{"on": false, "videos": []}` without `MEDIA_DIR` |
 | `GET /api/media/files/:id/stream` | A media folder file's bytes, with `Range` like a torrent's. `404` for an unknown id or a file that has gone |
 | `GET /api/media/files/:id/subtitles.vtt` | A media folder `.srt` or `.vtt` file as WebVTT, like a torrent's. `400` for any other file |
+| `GET /api/search?q=...` | Search for torrents (step 6.1, Decision #44): `q` (up to 200 characters), `kind` `any` (default), `film` or `tv`, and for `tv` optional `season` and `episode`. Answers `{"results": [...], "errors": [...]}`, best seeded first, each result with `id`, `title`, `size`, `seeders`, `leechers`, `published`, `source`, `indexer`, `infoHash` and `added` (already in the list). A torrent found by several indexers is listed once. `errors` holds `{source, error}` for each source that failed or took over 15 seconds. `503` with `error` when no source can search: until stream runs Prowlarr itself (step 6.2), that is always |
+| `POST /api/search/add` | Add a result by its `id` from the last 30 minutes, as JSON `{"id": "..."}`. Answers as `POST /api/torrents` does (`201`, `409`, `507`), plus `404` for an id it doesn't know or has forgotten and `502` when the source couldn't give the torrent. The page never sends a link (Decision #46) |
 | `GET /api/client` | Whether the torrent client is listening, its peer port and total speeds |
 | `GET /tv.m3u` | An M3U playlist for VLC: every video of every torrent with a file list, then the media folder's, samples left out, each with an absolute `...stream?play` URL. Named after the torrent, or after the file when a torrent has several videos. URLs use the host the playlist was fetched on, or the LAN address when that is `localhost`. `Cache-Control: no-store` |
 | `GET /api/tv` | `{"playlistUrls": [...], "dlnaName": "...", "dlnaOn": true}`: the playlist's address as another device would use it, one per LAN address (or the page's own host when it isn't `localhost`), empty with no network; the DLNA server's name, or `null` when `HOST` keeps it off the network; and whether the DLNA setting has it on |
@@ -372,6 +374,9 @@ server/saved-torrents.ts  saves torrents in DOWNLOAD_DIR/.torrents and loads the
 server/atomic-file.ts     writes a file through a temporary file and rename()
 server/settings.ts        the user's settings in DOWNLOAD_DIR/.settings.json
 server/settings-api.ts    /api/settings
+server/search-api.ts      /api/search: search, and add a result by its id
+server/search.ts          asks every search source at once and keeps results by id
+server/prowlarr.ts        client for the Prowlarr that stream runs on 127.0.0.1
 server/disk-limit.ts      pauses downloads at the disk limit
 server/leftovers.ts       /api/leftovers: files in DOWNLOAD_DIR no torrent owns
 server/media-folder.ts    /api/media: the read-only MEDIA_DIR folder of your own videos

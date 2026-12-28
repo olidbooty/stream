@@ -1,6 +1,7 @@
 import { hostname } from 'node:os';
 import { createApp } from './app.js';
 import { type DeviceInfo, deviceName, deviceUuid } from './dlna.js';
+import { internetArchiveSource } from './internet-archive.js';
 import { caffeinate, KeepAwake, keepAwakeEnabled } from './keep-awake.js';
 import { MdnsResponder, mdnsEnabled } from './mdns.js';
 import { mediaDirFrom, scanFolder } from './media-folder.js';
@@ -112,6 +113,7 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     settings,
     mediaDir,
     keepAwake,
+    archiveSource: internetArchiveSource(),
   });
   let ssdp: SsdpServer | undefined;
   let mdns: MdnsResponder | undefined;

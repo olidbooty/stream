@@ -47,6 +47,9 @@ export interface AppOptions {
   // Step 6.1: where GET /api/search looks. Until stream runs Prowlarr (step
   // 6.2), Prowlarr is the only source and it is always off.
   searchSources?: readonly SearchSource[];
+  // Step 6.1a: the Internet Archive, asked beside those. Left out in tests,
+  // so they never reach archive.org.
+  archiveSource?: SearchSource;
 }
 
 // Build the Express app without binding a port, so tests can drive it with supertest.
@@ -63,6 +66,7 @@ export function createApp({
   mediaDir,
   keepAwake,
   searchSources = [prowlarrSource({ prowlarr: () => null })],
+  archiveSource,
 }: AppOptions): Express {
   const app = express();
 
@@ -99,7 +103,9 @@ export function createApp({
   // Decision #46: a result is added by its id, through the same checks.
   app.use(
     searchRouter({
-      sources: searchSources,
+      sources: archiveSource
+        ? [...searchSources, archiveSource]
+        : searchSources,
       results: new SearchResults(),
       add: torrents.add,
       added: torrents.has,

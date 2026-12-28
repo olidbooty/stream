@@ -1130,9 +1130,10 @@ source at once, and `server/search-api.ts` answers `GET /api/search` and
 - **Sources.** A `SearchSource` has a name, says why it can't search now
   (`unavailable()`, e.g. "Search is off. Turn it on in Settings"), and
   searches. Each is given 15 seconds; one that fails or is late is listed in
-  `errors` and the others' results still show. Prowlarr is the only source
-  so far and, until 6.2 starts it, always off, so `GET /api/search` answers
-  `503`. The Internet Archive (6.1a) is the next.
+  `errors` and the others' results still show. Prowlarr is off until 6.2
+  starts it; the Internet Archive (6.1a) is on, so `GET /api/search`
+  answers `503` only when both are off (in tests, which leave the Internet
+  Archive out).
 - **One Prowlarr request per search.** `GET /api/v1/search` asks every
   indexer enabled in Prowlarr and answers one JSON list. `kind` maps to
   Prowlarr's `type` (`search`, `movie` with category 2000, `tvsearch` with
@@ -1156,6 +1157,26 @@ source at once, and `server/search-api.ts` answers `GET /api/search` and
   (`torrentsRouter().add`): `filterSources()` (#11), the duplicate check,
   the disk limit and saving for a restart. In the 6.0 trial every Prowlarr
   link answered `301` to a magnet.
+- **The Internet Archive (6.1a, `server/internet-archive.ts`).** stream
+  asks archive.org's public search API itself, because archive.org answered
+  Prowlarr's user agent with `429` or stalled in the 6.0 trial. One
+  `advancedsearch.php` request per search, with stream's own user agent:
+  the words go in `title:(...)`, joined with `AND`, lower-cased and with
+  Lucene's special characters removed so they can't change the query, plus
+  `mediatype:(movies)` and `format:("Archive BitTorrent")`, most downloaded
+  first, 50 rows. Season and episode aren't used, as archive.org doesn't
+  record them. Results have no seeder count and say `webSeeded: true`
+  instead: archive.org's torrents download from its own web seeds. Adding
+  fetches `https://archive.org/download/<id>/<id>_archive.torrent`, where
+  `<id>` must look like an item name, and follows at most 3 redirects, each
+  only to `https` on `archive.org` or a `*.archive.org` data node, reading
+  up to 10 MiB. There is no magnet fallback, since a magnet from the info
+  hash would have neither the web seeds nor peers. Its web seeds then pass
+  `filterSources()` (#11) as public hosts. An item keeps the original and
+  archive.org's derived copies (a smaller `.mp4`, an `.ogv`) side by side;
+  `selectMedia()` picks among them as for any torrent, so a derived `.mp4`
+  of at least a third of the original's size is played in the browser
+  ahead of an `.avi` or `.mkv` original.
 
 ### Network exposure
 

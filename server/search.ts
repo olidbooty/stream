@@ -7,8 +7,8 @@ import type {
 } from './prowlarr.js';
 
 // Step 6.1: one search asks every source at once and merges what they find
-// (Decision #44). Prowlarr is the first source; the Internet Archive (6.1a)
-// is the next. The page only ever gets a short-lived id per result, never a
+// (Decision #44): Prowlarr, and the Internet Archive (6.1a,
+// server/internet-archive.ts). The page only ever gets a short-lived id per result, never a
 // link, and adds a result by that id (Decision #46).
 
 // One result as GET /api/search answers it.
@@ -20,6 +20,9 @@ export interface SearchResult {
   size: number | null;
   seeders: number | null;
   leechers: number | null;
+  // Step 6.1a: downloads from web seeds (the Internet Archive's), so a null
+  // seeder count doesn't mean it is dead.
+  webSeeded: boolean;
   // ISO 8601; null when the source didn't say.
   published: string | null;
   // The source, e.g. "Prowlarr", and for Prowlarr the indexer it came from.
@@ -37,6 +40,7 @@ export interface SourceHit {
   size: number | null;
   seeders: number | null;
   leechers: number | null;
+  webSeeded?: boolean;
   published: string | null;
   indexer: string | null;
   infoHash: string | null;
@@ -239,6 +243,7 @@ export async function search(
         size: hit.size,
         seeders: hit.seeders,
         leechers: hit.leechers,
+        webSeeded: hit.webSeeded ?? false,
         published: hit.published,
         source: source.name,
         indexer: hit.indexer,

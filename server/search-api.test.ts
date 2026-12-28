@@ -2,12 +2,13 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Express } from 'express';
-import type { Instance as ParsedTorrent } from 'parse-torrent';
+import { type Instance as ParsedTorrent, toTorrentFile } from 'parse-torrent';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type WebTorrent from 'webtorrent';
 import { FakeWebTorrent } from '../test/mocks/webtorrent.js';
 import { createApp } from './app.js';
+import { InternetArchive, internetArchiveSource } from './internet-archive.js';
 import { Prowlarr, type ProwlarrRelease } from './prowlarr.js';
 import { prowlarrSource, type SearchSource } from './search.js';
 import { parseQuery } from './search-api.js';
@@ -87,6 +88,7 @@ describe('/api/search', () => {
         size: 5798205849,
         seeders: 8,
         leechers: 0,
+        webSeeded: false,
         published: '2026-12-24T07:00:00.000Z',
         source: 'Prowlarr',
         indexer: 'LinuxTracker',
@@ -300,5 +302,99 @@ describe('parseQuery', () => {
 
   it('refuses a repeated parameter', () => {
     expect(typeof parseQuery({ q: ['a', 'b'] })).toBe('string');
+  });
+});
+
+describe('the Internet Archive (6.1a)', () => {
+  // An item's .torrent as archive.org serves it: archive.org's own tracker
+  // and web seeds on its data nodes.
+  const IA_TORRENT = Buffer.from(
+    toTorrentFile({
+      info: {
+        name: 'sintel',
+        length: 1000,
+        'piece length': 16384,
+        pieces: new Uint8Array(20),
+      },
+      announce: ['http://bt1.archive.org:6969/announce'],
+      urlList: ['https://archive.org/download/', 'http://127.0.0.1/x/'],
+    } as unknown as ParsedTorrent),
+  );
+  let dir: string;
+  let client: FakeWebTorrent;
+  let archiveFetch: ReturnType<typeof vi.fn>;
+  let withArchive: Express;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'stream-search-'));
+    client = new FakeWebTorrent();
+    archiveFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/advancedsearch.php') {
+        return Response.json({
+          response: {
+            numFound: 1,
+            docs: [{ identifier: 'sintel', title: 'Sintel', item_size: 1000 }],
+          },
+        });
+      }
+      if (url.pathname === '/download/sintel/sintel_archive.torrent') {
+        return new Response(IA_TORRENT);
+      }
+      return new Response('', { status: 404 });
+    });
+    withArchive = createApp({
+      staticDir: dir,
+      downloadDir: join(dir, 'downloads'),
+      client: client as unknown as WebTorrent,
+      searchSources: [prowlarrSource({ prowlarr: () => null })],
+      archiveSource: internetArchiveSource({
+        archive: new InternetArchive({
+          fetch: archiveFetch as unknown as typeof globalThis.fetch,
+        }),
+      }),
+    });
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+    FakeWebTorrent.reset();
+    vi.restoreAllMocks();
+  });
+
+  it('still searches while Prowlarr is off, and says Prowlarr is off', async () => {
+    const res = await request(withArchive)
+      .get('/api/search')
+      .query({ q: 'sintel' });
+    expect(res.status).toBe(200);
+    expect(res.body.errors).toEqual([
+      { source: 'Prowlarr', error: 'Search is off. Turn it on in Settings' },
+    ]);
+    expect(res.body.results).toMatchObject([
+      {
+        title: 'Sintel',
+        source: 'Internet Archive',
+        seeders: null,
+        webSeeded: true,
+      },
+    ]);
+  });
+
+  it("adds a result from the item's .torrent, through the same checks", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const found = await request(withArchive)
+      .get('/api/search')
+      .query({ q: 'sintel' });
+    const res = await request(withArchive)
+      .post('/api/search/add')
+      .send({ id: found.body.results[0].id });
+    expect(res.status).toBe(201);
+    const added = client.torrents[0].torrentId as ParsedTorrent;
+    // Decision #11: the web seed on a local address was dropped.
+    expect(added.urlList).toEqual(['https://archive.org/download/']);
+    expect(warn).toHaveBeenCalled();
+    expect(String(archiveFetch.mock.calls.at(-1)?.[0])).toBe(
+      'https://archive.org/download/sintel/sintel_archive.torrent',
+    );
   });
 });

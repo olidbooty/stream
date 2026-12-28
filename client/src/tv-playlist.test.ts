@@ -76,6 +76,7 @@ describe('tvPlaylist', () => {
       diskLimit: null,
       dlnaOn: dlnaOn ?? true,
       searchOn: false,
+      archiveOn: true,
       diskUsed: 0,
       diskLimitReached: false,
     }));

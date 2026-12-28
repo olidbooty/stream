@@ -14,6 +14,7 @@ import {
   SETTINGS_HREF,
 } from './player-route.js';
 import { searchPage } from './search-page.js';
+import { searchSettings } from './search-settings.js';
 import { diskFullMessage, settingsPanel } from './settings-panel.js';
 import { torrentForm } from './torrent-form.js';
 import { torrentList } from './torrent-list.js';
@@ -65,6 +66,14 @@ const settings = settingsPanel({
     confirmDialog(document.body, { message, confirmLabel: 'Delete' }),
 });
 
+// Step 6.4: search on or off and the sites it asks, first on the settings
+// page, since the Search page sends people there while search is off.
+const searchSetup = searchSettings({
+  api,
+  confirm: (message) =>
+    confirmDialog(document.body, { message, confirmLabel: 'Remove' }),
+});
+
 // The parts of the page main.ts draws itself: the header and the two
 // banners over the list. A banner's slot takes no space of its own, so a
 // hidden banner leaves no gap in the page's grid.
@@ -104,11 +113,11 @@ function draw(): void {
   );
 }
 
-// Things set once and rarely changed: the TV address and the disk space.
+// Things set once and rarely changed: search, the TV address and the disk space.
 const back = el('div');
 render(<LinkButton href="#">Back to torrents</LinkButton>, back);
 const settingsPage = el('div', { className: 'settings-page' });
-settingsPage.append(back, tv.element, settings.element);
+settingsPage.append(back, searchSetup.element, tv.element, settings.element);
 const searchBack = el('div');
 render(<LinkButton href="#">Back to torrents</LinkButton>, searchBack);
 const searchView = el('div', { className: 'search-page' });
@@ -150,7 +159,9 @@ function route(): void {
   search.setShown(searchShown);
   tv.setShown(settingsShown);
   settings.setShown(settingsShown);
+  searchSetup.setShown(settingsShown);
   if (settingsShown) {
+    void searchSetup.load();
     void tv.load();
     void settings.load();
   }

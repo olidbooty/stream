@@ -36,6 +36,7 @@ describe('disk limit', () => {
       diskLimit: 1000,
       dlnaOn: true,
       searchOn: false,
+      archiveOn: true,
     });
     saved = new SavedTorrents(downloadDir);
     // Checked by hand in these tests rather than on the timer.
@@ -118,6 +119,7 @@ describe('disk limit', () => {
       diskLimit: null,
       dlnaOn: true,
       searchOn: false,
+      archiveOn: true,
     });
     disk.check();
     expect(busy.paused).toBe(false);
@@ -154,6 +156,7 @@ describe('disk limit', () => {
       diskLimit: 5000,
       dlnaOn: true,
       searchOn: false,
+      archiveOn: true,
     });
     disk.check();
     expect(torrent.paused).toBe(true);
@@ -205,6 +208,7 @@ describe('disk limit', () => {
         diskLimit: 1000,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
         diskUsed: 250,
         diskLimitReached: false,
       });
@@ -221,6 +225,7 @@ describe('disk limit', () => {
         diskLimit: 1500,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
       });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
@@ -228,6 +233,7 @@ describe('disk limit', () => {
         diskLimit: 1500,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
         diskUsed: 1000,
         diskLimitReached: false,
       });
@@ -239,6 +245,7 @@ describe('disk limit', () => {
         diskLimit: 1500,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
       });
     });
 
@@ -252,6 +259,7 @@ describe('disk limit', () => {
         diskLimit: 1000,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
         diskLimitReached: false,
       });
       expect(disk.usage().limit).toBeNull();
@@ -259,9 +267,27 @@ describe('disk limit', () => {
 
     it('refuses a bad limit and keeps the old one', async () => {
       for (const body of [
-        { diskLimitOn: true, diskLimit: -1, dlnaOn: true, searchOn: false },
-        { diskLimitOn: true, diskLimit: '5GB', dlnaOn: true, searchOn: false },
-        { diskLimitOn: true, diskLimit: null, dlnaOn: true, searchOn: false },
+        {
+          diskLimitOn: true,
+          diskLimit: -1,
+          dlnaOn: true,
+          searchOn: false,
+          archiveOn: true,
+        },
+        {
+          diskLimitOn: true,
+          diskLimit: '5GB',
+          dlnaOn: true,
+          searchOn: false,
+          archiveOn: true,
+        },
+        {
+          diskLimitOn: true,
+          diskLimit: null,
+          dlnaOn: true,
+          searchOn: false,
+          archiveOn: true,
+        },
         [1],
       ]) {
         const res = await request(app).put('/api/settings').send(body);
@@ -282,6 +308,7 @@ describe('disk limit', () => {
         diskLimit: 1000,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
       });
     });
   });

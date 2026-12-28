@@ -1327,3 +1327,42 @@ h2 {
   flex: 1 1 var(--width-file-path);
   overflow-wrap: anywhere;
 }
+
+/* Settings: search and the sites Prowlarr asks (step 6.4) */
+.search-settings__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-settings__site {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.search-settings__site .settings__switch {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.search-settings__site[data-supported="false"] .settings__switch {
+  color: var(--color-text-muted);
+}
+
+.search-settings__language,
+.search-settings__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.search-settings__note {
+  padding-inline-start: calc(var(--space-4) + var(--space-2));
+}
+
+.search-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

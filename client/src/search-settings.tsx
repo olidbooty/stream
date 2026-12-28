@@ -1,0 +1,490 @@
+import { render } from 'preact';
+import type { IndexerRow, IndexersInfo } from '../../server/indexers.js';
+import type { ProwlarrStatus } from '../../server/prowlarr-runner.js';
+import type { SettingsInfo } from '../../server/settings-api.js';
+import type { Api } from './api.js';
+import { formatBytes } from './format.js';
+import { Button } from './ui/button.js';
+import { el } from './ui/dom.js';
+import { Field } from './ui/field.js';
+
+// While Prowlarr downloads or starts, its state is asked for this often.
+export const STATUS_POLL_MS = 2000;
+
+export interface SearchSettingsOptions {
+  api: Pick<
+    Api,
+    | 'getSettings'
+    | 'saveSettings'
+    | 'getProwlarr'
+    | 'removeProwlarr'
+    | 'getIndexers'
+    | 'setIndexer'
+    | 'checkIndexers'
+  >;
+  // Asked before Prowlarr is removed; resolves true to go ahead.
+  confirm: (message: string) => Promise<boolean>;
+  setTimer?: (callback: () => void, ms: number) => unknown;
+}
+
+export interface SearchSettings {
+  element: HTMLElement;
+  // Asks the server for the settings, Prowlarr's state and the sites.
+  load(): Promise<void>;
+  // Shown with the settings page; polling stops while hidden.
+  setShown(shown: boolean): void;
+  // For the gallery and tests: what the server would answer.
+  show(view: {
+    settings: Pick<SettingsInfo, 'searchOn' | 'archiveOn'>;
+    prowlarr: ProwlarrStatus;
+    indexers?: IndexersInfo;
+  }): void;
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : fallback;
+}
+
+// One line on what Prowlarr is doing, or empty while search is off.
+export function prowlarrText(
+  status: ProwlarrStatus,
+  searchOn: boolean,
+): string {
+  switch (status.state) {
+    case 'off':
+      return searchOn ? 'Starting Prowlarr…' : '';
+    case 'unsupported':
+      return 'Prowlarr has no version for this computer, so only the Internet Archive can be searched.';
+    case 'installing': {
+      const progress = status.progress;
+      if (!progress || progress.total <= 0) return 'Downloading Prowlarr…';
+      return `Downloading Prowlarr: ${formatBytes(progress.received)} of ${formatBytes(progress.total)}. This takes about a minute.`;
+    }
+    case 'updating':
+      return 'Updating Prowlarr…';
+    case 'starting':
+      return 'Starting Prowlarr…';
+    case 'running':
+      return status.version
+        ? `Prowlarr ${status.version} is running.`
+        : 'Prowlarr is running.';
+    case 'failed':
+      return `Prowlarr stopped: ${status.error ?? 'something went wrong'}. Turn search off and on to try again.`;
+  }
+}
+
+// Whether the state will change by itself soon, so it is asked again.
+export function settling(status: ProwlarrStatus, searchOn: boolean): boolean {
+  if (status.state === 'off') return searchOn;
+  return (
+    status.state === 'installing' ||
+    status.state === 'updating' ||
+    status.state === 'starting'
+  );
+}
+
+// What a site's row says under its name.
+export function indexerNote(row: IndexerRow): string {
+  if (row.busy) return row.on ? 'Removing…' : 'Testing the site…';
+  const { check } = row;
+  if (!row.supported) return 'Not supported: the site is behind Cloudflare';
+  if (check && !check.ok) {
+    return `Didn’t work when tested: ${check.message ?? 'no answer'}`;
+  }
+  if (row.on && check?.ok) return 'Answered when tested';
+  return '';
+}
+
+// Case- and accent-blind match on the name and description.
+export function matchesFilter(row: IndexerRow, filter: string): boolean {
+  const fold = (text: string) =>
+    text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const words = fold(filter).split(/\s+/).filter(Boolean);
+  const text = fold(`${row.title} ${row.name} ${row.description}`);
+  return words.every((word) => text.includes(word));
+}
+
+interface State {
+  loaded: boolean;
+  searchOn: boolean;
+  archiveOn: boolean;
+  prowlarr: ProwlarrStatus;
+  indexers: IndexersInfo | null;
+  // Sites being ticked or unticked from this page.
+  busy: ReadonlySet<string>;
+  filter: string;
+  saving: boolean;
+  checking: boolean;
+  removing: boolean;
+  error: string;
+  sitesError: string;
+}
+
+interface ViewProps extends State {
+  onSearchOn(on: boolean): void;
+  onArchiveOn(on: boolean): void;
+  onIndexer(row: IndexerRow, on: boolean): void;
+  onFilter(text: string): void;
+  onCheck(): void;
+  onRemove(): void;
+}
+
+function IndexerItem({
+  row,
+  busy,
+  onChange,
+}: {
+  row: IndexerRow;
+  busy: boolean;
+  onChange(on: boolean): void;
+}) {
+  const shown = { ...row, busy: row.busy || busy };
+  const note = indexerNote(shown);
+  return (
+    <li class="search-settings__site" data-supported={String(row.supported)}>
+      <label class="settings__switch">
+        <input
+          type="checkbox"
+          name={`indexer-${row.name}`}
+          checked={row.on}
+          disabled={shown.busy}
+          onChange={(event) => onChange(event.currentTarget.checked)}
+        />
+        <span>
+          {row.title}
+          {row.language && (
+            <span class="search-settings__language"> {row.language}</span>
+          )}
+        </span>
+      </label>
+      {note && <p class="search-settings__note">{note}</p>}
+    </li>
+  );
+}
+
+function View(props: ViewProps) {
+  const { prowlarr, indexers } = props;
+  const status = prowlarrText(prowlarr, props.searchOn);
+  const sites = indexers?.available ? indexers.indexers : [];
+  const ticked = sites.filter((row) => row.on).length;
+  const shownSites = sites.filter((row) => matchesFilter(row, props.filter));
+  return (
+    <>
+      <h2 id="search-settings-heading">Search</h2>
+      <label class="settings__switch">
+        <input
+          type="checkbox"
+          name="searchOn"
+          checked={props.searchOn}
+          disabled={props.saving || props.removing}
+          onChange={(event) => props.onSearchOn(event.currentTarget.checked)}
+        />
+        Search torrent sites (runs Prowlarr)
+      </label>
+      <p class="settings__usage" hidden={props.searchOn}>
+        The first time, stream downloads Prowlarr (about 100 MB) and runs it out
+        of sight on this computer. Then tick the sites to search.
+      </p>
+      <p
+        class="settings__usage"
+        role="status"
+        data-reached={String(prowlarr.state === 'failed')}
+        hidden={!status}
+      >
+        {status}
+      </p>
+      <label class="settings__switch">
+        <input
+          type="checkbox"
+          name="archiveOn"
+          checked={props.archiveOn}
+          disabled={props.saving}
+          onChange={(event) => props.onArchiveOn(event.currentTarget.checked)}
+        />
+        Search the Internet Archive
+      </label>
+      <p class="settings__usage">
+        Old films and TV that are free to share. Works without Prowlarr.
+      </p>
+      <p class="field__error" role="alert" hidden={!props.error}>
+        {props.error}
+      </p>
+      <div
+        class="settings search-settings__sites"
+        hidden={!props.searchOn || !indexers?.available}
+      >
+        <h3>Sites to search</h3>
+        <p class="settings__usage">
+          {ticked === 0
+            ? 'None ticked yet, so only the Internet Archive is searched. Prowlarr tests a site when you tick it.'
+            : `${ticked} ticked. Prowlarr tests a site when you tick it.`}{' '}
+          Sites that need a login, or are behind Cloudflare, can’t be used yet.
+        </p>
+        <Field
+          label="Find a site"
+          type="search"
+          name="indexerFilter"
+          autocomplete="off"
+          spellcheck={false}
+          placeholder="For example torrents"
+          value={props.filter}
+          onInput={(event) => props.onFilter(event.currentTarget.value)}
+        />
+        <ul class="search-settings__list">
+          {shownSites.map((row) => (
+            <IndexerItem
+              key={row.name}
+              row={row}
+              busy={props.busy.has(row.name)}
+              onChange={(on) => props.onIndexer(row, on)}
+            />
+          ))}
+        </ul>
+        <p class="settings__usage" hidden={shownSites.length > 0}>
+          No site matches.
+        </p>
+        <div class="search-settings__actions">
+          <Button
+            disabled={ticked === 0 || props.checking}
+            onClick={props.onCheck}
+          >
+            {props.checking ? 'Testing…' : 'Test ticked sites again'}
+          </Button>
+        </div>
+        <p class="field__error" role="alert" hidden={!props.sitesError}>
+          {props.sitesError}
+        </p>
+      </div>
+      <div
+        class="settings search-settings__remove"
+        hidden={prowlarr.version === null}
+      >
+        <h3>Remove Prowlarr</h3>
+        <p class="settings__usage">
+          Turns search off and deletes Prowlarr and the sites you ticked, about
+          230 MB in the downloads folder. The Internet Archive keeps working.
+        </p>
+        <div class="search-settings__actions">
+          <Button
+            variant="danger"
+            disabled={props.removing}
+            onClick={props.onRemove}
+          >
+            {props.removing ? 'Removing…' : 'Remove Prowlarr'}
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+const OFF: ProwlarrStatus = {
+  state: 'off',
+  version: null,
+  progress: null,
+  error: null,
+};
+
+// Step 6.4 (Decisions #44, #48): search on or off, the Internet Archive on
+// or off, the sites Prowlarr searches, and removing Prowlarr. First on the
+// settings page, which the Search page links to while search is off.
+export function searchSettings({
+  api,
+  confirm,
+  setTimer = (callback, ms) => setTimeout(callback, ms),
+}: SearchSettingsOptions): SearchSettings {
+  const element = el('section', {
+    className: 'settings search-settings',
+    attrs: { 'aria-labelledby': 'search-settings-heading' },
+  });
+  const state: State = {
+    loaded: false,
+    searchOn: false,
+    archiveOn: true,
+    prowlarr: OFF,
+    indexers: null,
+    busy: new Set(),
+    filter: '',
+    saving: false,
+    checking: false,
+    removing: false,
+    error: '',
+    sitesError: '',
+  };
+  let shown = true;
+  let polling = false;
+
+  function draw(): void {
+    element.hidden = !(state.loaded && shown);
+    render(
+      <View
+        {...state}
+        onSearchOn={(on) => void saveSetting({ searchOn: on })}
+        onArchiveOn={(on) => void saveSetting({ archiveOn: on })}
+        onIndexer={(row, on) => void setIndexer(row, on)}
+        onFilter={(filter) => set({ filter })}
+        onCheck={() => void checkAll()}
+        onRemove={() => void remove()}
+      />,
+      element,
+    );
+  }
+
+  function set(changes: Partial<State>): void {
+    Object.assign(state, changes);
+    draw();
+  }
+
+  async function loadIndexers(): Promise<void> {
+    try {
+      set({ indexers: await api.getIndexers() });
+    } catch (err) {
+      set({
+        sitesError: `Couldn’t list the sites: ${errorMessage(err, 'something went wrong')}`,
+      });
+    }
+  }
+
+  // Prowlarr's state, and the sites once it is running.
+  async function loadStatus(): Promise<void> {
+    const prowlarr = await api.getProwlarr();
+    const wasRunning = state.prowlarr.state === 'running';
+    set({ prowlarr });
+    if (
+      prowlarr.state === 'running' &&
+      (!wasRunning || !state.indexers?.available)
+    ) {
+      await loadIndexers();
+    }
+    if (prowlarr.state !== 'running' && state.indexers?.available) {
+      set({ indexers: null });
+    }
+    poll();
+  }
+
+  function poll(): void {
+    if (polling || !shown || !settling(state.prowlarr, state.searchOn)) return;
+    polling = true;
+    setTimer(() => {
+      polling = false;
+      if (shown) void loadStatus().catch(() => poll());
+    }, STATUS_POLL_MS);
+  }
+
+  async function load(): Promise<void> {
+    try {
+      const settings = await api.getSettings();
+      set({
+        loaded: true,
+        searchOn: settings.searchOn,
+        archiveOn: settings.archiveOn,
+      });
+      await loadStatus();
+    } catch {
+      // The status banner already says when the server is down.
+      draw();
+    }
+  }
+
+  async function saveSetting(
+    change: { searchOn: boolean } | { archiveOn: boolean },
+  ): Promise<void> {
+    set({ saving: true, error: '', ...change });
+    try {
+      const settings = await api.saveSettings(change);
+      set({ searchOn: settings.searchOn, archiveOn: settings.archiveOn });
+      await loadStatus();
+    } catch (err) {
+      const back =
+        'searchOn' in change
+          ? { searchOn: !change.searchOn }
+          : { archiveOn: !change.archiveOn };
+      set({ ...back, error: errorMessage(err, 'Couldn’t save') });
+    } finally {
+      set({ saving: false });
+    }
+  }
+
+  function replaceRow(row: IndexerRow): void {
+    if (!state.indexers) return;
+    set({
+      indexers: {
+        ...state.indexers,
+        indexers: state.indexers.indexers.map((item) =>
+          item.name === row.name ? row : item,
+        ),
+      },
+    });
+  }
+
+  function busy(name: string, on: boolean): ReadonlySet<string> {
+    const next = new Set(state.busy);
+    if (on) next.add(name);
+    else next.delete(name);
+    return next;
+  }
+
+  async function setIndexer(row: IndexerRow, on: boolean): Promise<void> {
+    set({ busy: busy(row.name, true), sitesError: '' });
+    try {
+      replaceRow(await api.setIndexer(row.name, on));
+    } catch (err) {
+      set({
+        sitesError: `Couldn’t change ${row.title}: ${errorMessage(err, 'something went wrong')}`,
+      });
+    } finally {
+      set({ busy: busy(row.name, false) });
+    }
+  }
+
+  async function checkAll(): Promise<void> {
+    set({ checking: true, sitesError: '' });
+    try {
+      set({ indexers: await api.checkIndexers() });
+    } catch (err) {
+      set({
+        sitesError: `Couldn’t test the sites: ${errorMessage(err, 'something went wrong')}`,
+      });
+    } finally {
+      set({ checking: false });
+    }
+  }
+
+  async function remove(): Promise<void> {
+    const ok = await confirm(
+      'Remove Prowlarr? Search turns off, and Prowlarr and the sites you ticked are deleted. Turning search on again downloads it again.',
+    );
+    if (!ok) return;
+    set({ removing: true, error: '' });
+    try {
+      const prowlarr = await api.removeProwlarr();
+      set({ prowlarr, searchOn: false, indexers: null });
+    } catch (err) {
+      set({
+        error: `Couldn’t remove Prowlarr: ${errorMessage(err, 'something went wrong')}`,
+      });
+    } finally {
+      set({ removing: false });
+    }
+  }
+
+  draw();
+  return {
+    element,
+    load,
+    setShown(value) {
+      shown = value;
+      draw();
+      if (shown) poll();
+    },
+    show({ settings, prowlarr, indexers }) {
+      set({
+        loaded: true,
+        searchOn: settings.searchOn,
+        archiveOn: settings.archiveOn,
+        prowlarr,
+        indexers: indexers ?? null,
+      });
+    },
+  };
+}

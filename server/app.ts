@@ -4,10 +4,12 @@ import type WebTorrent from 'webtorrent';
 import { CodecProbe } from './codec-probe.js';
 import { DiskLimit } from './disk-limit.js';
 import { type DeviceInfo, dlnaRouter } from './dlna.js';
+import type { Indexers } from './indexers.js';
 import { type KeepAwake, keepAwakeMiddleware } from './keep-awake.js';
 import { leftoversRouter } from './leftovers.js';
 import { MediaFolder, mediaRouter } from './media-folder.js';
-import type { ProwlarrRunner, ProwlarrStatus } from './prowlarr-runner.js';
+import { prowlarrRouter } from './prowlarr-api.js';
+import type { ProwlarrRunner } from './prowlarr-runner.js';
 import type { SavedTorrent, SavedTorrents } from './saved-torrents.js';
 import { prowlarrSource, SearchResults, type SearchSource } from './search.js';
 import { searchRouter } from './search-api.js';
@@ -48,19 +50,15 @@ export interface AppOptions {
   // Step 6.1: where GET /api/search looks. start.ts passes the Prowlarr it
   // runs (step 6.2); without it, Prowlarr is the only source and always off.
   searchSources?: readonly SearchSource[];
-  // Step 6.2: the Prowlarr stream runs for search, for GET /api/prowlarr.
-  prowlarr?: Pick<ProwlarrRunner, 'status'>;
+  // Step 6.2: the Prowlarr stream runs for search, for GET /api/prowlarr,
+  // and 6.4's Remove button.
+  prowlarr?: Pick<ProwlarrRunner, 'status' | 'remove'>;
+  // Step 6.4: the sites Prowlarr searches, ticked in Settings.
+  indexers?: Indexers;
   // Step 6.1a: the Internet Archive, asked beside those. Left out in tests,
   // so they never reach archive.org.
   archiveSource?: SearchSource;
 }
-
-const PROWLARR_OFF: ProwlarrStatus = {
-  state: 'off',
-  version: null,
-  progress: null,
-  error: null,
-};
 
 // Build the Express app without binding a port, so tests can drive it with supertest.
 export function createApp({
@@ -77,6 +75,7 @@ export function createApp({
   keepAwake,
   searchSources = [prowlarrSource({ prowlarr: () => null })],
   prowlarr,
+  indexers,
   archiveSource,
 }: AppOptions): Express {
   const app = express();
@@ -122,10 +121,9 @@ export function createApp({
       added: torrents.has,
     }),
   );
-  // Whether Prowlarr is installing, running or failed. Never its key.
-  app.get('/api/prowlarr', (_req, res) => {
-    res.json(prowlarr?.status() ?? PROWLARR_OFF);
-  });
+  // Whether Prowlarr is installing, running or failed, and the sites it
+  // searches. Never its key.
+  app.use(prowlarrRouter({ prowlarr, indexers, settings }));
   app.use(settingsRouter({ settings, disk }));
   app.use(leftoversRouter({ client, downloadDir }));
   const media = mediaDir ? new MediaFolder(mediaDir, { probe }) : undefined;

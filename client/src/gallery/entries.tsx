@@ -1,6 +1,8 @@
 import type { ComponentChild } from 'preact';
+import type { IndexerRow, IndexersInfo } from '../../../server/indexers.js';
 import type { LeftoversInfo } from '../../../server/leftovers.js';
 import type { MediaVideo } from '../../../server/media-folder.js';
+import type { ProwlarrStatus } from '../../../server/prowlarr-runner.js';
 import type { SettingsInfo } from '../../../server/settings-api.js';
 import type { TorrentSummary } from '../../../server/torrents-api.js';
 import { ApiError } from '../api.js';
@@ -30,6 +32,7 @@ import {
   SearchPage,
   type SearchStatus,
 } from '../search-page.js';
+import { searchSettings } from '../search-settings.js';
 import { settingsPanel } from '../settings-panel.js';
 import { torrentForm } from '../torrent-form.js';
 import { torrentList } from '../torrent-list.js';
@@ -385,6 +388,7 @@ function tv(
         diskLimit: null,
         dlnaOn,
         searchOn: false,
+        archiveOn: true,
         diskUsed: 0,
         diskLimitReached: false,
         ...changes,
@@ -501,6 +505,93 @@ function settings(
   });
   panel.update(info);
   panel.updateLeftovers(leftovers);
+  return panel.element;
+}
+
+const PROWLARR_OFF: ProwlarrStatus = {
+  state: 'off',
+  version: null,
+  progress: null,
+  error: null,
+};
+const PROWLARR_RUNNING: ProwlarrStatus = {
+  ...PROWLARR_OFF,
+  state: 'running',
+  version: '3.2.1.5871',
+};
+
+function site(
+  name: string,
+  title: string,
+  overrides: Partial<IndexerRow> = {},
+): IndexerRow {
+  return {
+    name,
+    title,
+    description: '',
+    language: 'en-US',
+    on: false,
+    busy: false,
+    supported: true,
+    check: null,
+    ...overrides,
+  };
+}
+
+const TESTED = '2026-12-28T22:00:00.000Z';
+const SITES: IndexersInfo = {
+  available: true,
+  reason: '',
+  indexers: [
+    site('torrentscsv', 'TorrentsCSV', {
+      on: true,
+      check: { ok: true, message: null, at: TESTED },
+    }),
+    site('knaben', 'Knaben', { busy: true }),
+    site('limetorrents', 'LimeTorrents'),
+    site('rutracker-ru', 'RuTracker.RU', { language: 'ru-RU' }),
+    site('magnetdownload', 'MagnetDownload', {
+      check: {
+        ok: false,
+        message: 'Unable to connect to indexer, Http request timed out',
+        at: TESTED,
+      },
+    }),
+    site('1337x', '1337x', {
+      supported: false,
+      check: {
+        ok: false,
+        message: 'Unable to access 1337x.to, blocked by CloudFlare Protection.',
+        at: TESTED,
+      },
+    }),
+  ],
+};
+
+function searchSetup(
+  settings: { searchOn: boolean; archiveOn?: boolean },
+  prowlarr: ProwlarrStatus,
+  indexers?: IndexersInfo,
+): HTMLElement {
+  const never = () => new Promise<never>(() => {});
+  const panel = searchSettings({
+    api: {
+      getSettings: never,
+      saveSettings: never,
+      getProwlarr: never,
+      removeProwlarr: never,
+      getIndexers: never,
+      setIndexer: never,
+      checkIndexers: never,
+    },
+    confirm: async () => false,
+    setTimer: () => {},
+  });
+  panel.show({
+    settings: { archiveOn: true, ...settings },
+    prowlarr,
+    indexers,
+  });
   return panel.element;
 }
 
@@ -1055,6 +1146,7 @@ export const entries: GalleryEntry[] = [
         diskLimit: 50 * GB,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
         diskUsed: 12.4 * GB,
         diskLimitReached: false,
       }),
@@ -1068,6 +1160,7 @@ export const entries: GalleryEntry[] = [
         diskLimit: 50 * GB,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
         diskUsed: 12.4 * GB,
         diskLimitReached: false,
       }),
@@ -1081,6 +1174,7 @@ export const entries: GalleryEntry[] = [
         diskLimit: 50 * GB,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
         diskUsed: 50.2 * GB,
         diskLimitReached: true,
       }),
@@ -1095,6 +1189,7 @@ export const entries: GalleryEntry[] = [
           diskLimit: 50 * GB,
           dlnaOn: true,
           searchOn: false,
+          archiveOn: true,
           diskUsed: 12.4 * GB,
           diskLimitReached: false,
         },
@@ -1116,6 +1211,7 @@ export const entries: GalleryEntry[] = [
         diskLimit: 50 * GB,
         dlnaOn: true,
         searchOn: false,
+        archiveOn: true,
         diskUsed: 12.4 * GB,
         diskLimitReached: false,
       });
@@ -1129,6 +1225,43 @@ export const entries: GalleryEntry[] = [
       }
       return element;
     },
+  },
+  // Step 6.4: search in Settings.
+  {
+    component: 'Search settings',
+    state: 'off',
+    render: () => searchSetup({ searchOn: false }, PROWLARR_OFF),
+  },
+  {
+    component: 'Search settings',
+    state: 'downloading Prowlarr',
+    render: () =>
+      searchSetup(
+        { searchOn: true },
+        {
+          ...PROWLARR_OFF,
+          state: 'installing',
+          progress: { received: 41_000_000, total: 98_000_000 },
+        },
+      ),
+  },
+  {
+    component: 'Search settings',
+    state: 'sites to tick',
+    render: () => searchSetup({ searchOn: true }, PROWLARR_RUNNING, SITES),
+  },
+  {
+    component: 'Search settings',
+    state: 'Prowlarr stopped, Internet Archive off',
+    render: () =>
+      searchSetup(
+        { searchOn: true, archiveOn: false },
+        {
+          ...PROWLARR_RUNNING,
+          state: 'failed',
+          error: 'port 9696 and the next 19 are in use',
+        },
+      ),
   },
   // Step 6.3: the search page and its result tiles.
   {

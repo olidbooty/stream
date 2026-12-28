@@ -47,7 +47,7 @@ export function settingsRouter({
     if (!next) {
       return res.status(400).json({
         error:
-          'diskLimit must be a whole number of bytes above 0, or null, diskLimitOn, dlnaOn and searchOn true or false; the limit can only be on with a number',
+          'diskLimit must be a whole number of bytes above 0, or null, diskLimitOn, dlnaOn, searchOn and archiveOn true or false; the limit can only be on with a number',
       });
     }
     await settings.set(next);

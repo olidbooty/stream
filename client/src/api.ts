@@ -1,7 +1,9 @@
 import type { FilePieces } from '../../server/file-pieces.js';
+import type { IndexerRow, IndexersInfo } from '../../server/indexers.js';
 import type { LeftoversInfo } from '../../server/leftovers.js';
 import type { MediaFolderInfo } from '../../server/media-folder.js';
 import type { SearchQuery } from '../../server/prowlarr.js';
+import type { ProwlarrStatus } from '../../server/prowlarr-runner.js';
 import type { SearchAnswer } from '../../server/search.js';
 import type { Settings } from '../../server/settings.js';
 import type { SettingsInfo } from '../../server/settings-api.js';
@@ -53,6 +55,14 @@ export interface Api {
   // source can search now; its message says why.
   search(query: SearchQuery): Promise<SearchAnswer>;
   addSearchResult(id: string): Promise<TorrentSummary>;
+  // Step 6.4: the Prowlarr stream runs for search, the sites it searches
+  // and the Remove button, for Settings.
+  getProwlarr(): Promise<ProwlarrStatus>;
+  removeProwlarr(): Promise<ProwlarrStatus>;
+  getIndexers(): Promise<IndexersInfo>;
+  // Ticking waits for Prowlarr's test of the site, up to about 2 minutes.
+  setIndexer(name: string, on: boolean): Promise<IndexerRow>;
+  checkIndexers(): Promise<IndexersInfo>;
 }
 
 // GET /api/search's query string; season and episode only go with TV.
@@ -116,6 +126,7 @@ export function createApi(
   leftoversUrl = '/api/leftovers',
   mediaUrl = '/api/media',
   searchUrl = '/api/search',
+  prowlarrUrl = '/api/prowlarr',
 ): Api {
   async function request(path: string, init?: RequestInit): Promise<Response> {
     return send(`${base}${path}`, init);
@@ -208,6 +219,31 @@ export function createApi(
         body: JSON.stringify({ id }),
       });
       return res.json();
+    },
+    async getProwlarr() {
+      return (await send(prowlarrUrl)).json();
+    },
+    async removeProwlarr() {
+      return (await send(prowlarrUrl, { method: 'DELETE' })).json();
+    },
+    async getIndexers() {
+      return (await send(`${prowlarrUrl}/indexers`)).json();
+    },
+    async setIndexer(name, on) {
+      const res = await send(
+        `${prowlarrUrl}/indexers/${encodeURIComponent(name)}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ on }),
+        },
+      );
+      return res.json();
+    },
+    async checkIndexers() {
+      return (
+        await send(`${prowlarrUrl}/indexers/check`, { method: 'POST' })
+      ).json();
     },
   };
 }

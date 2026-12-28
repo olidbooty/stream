@@ -352,10 +352,17 @@ curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
   -d '{"dlnaOn": false}'                                 # DLNA off (3.12)
 curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
   -d '{"searchOn": true}'                                # search on (6.2)
+curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
+  -d '{"archiveOn": false}'                              # Internet Archive off (6.4)
 ```
 
 Turning search on downloads and starts Prowlarr; `GET /api/prowlarr` shows
-how far it got. Its switch on the Settings page comes in step 6.4.
+how far it got. Once it runs, Settings lists Prowlarr's public torrent sites
+to tick (step 6.4); Prowlarr tests each site as it is ticked, and one behind
+Cloudflare is shown as not supported. Remove Prowlarr turns search off and
+deletes `DOWNLOAD_DIR/.prowlarr`. The same is at `/api/prowlarr/indexers`
+(`PUT /api/prowlarr/indexers/<name>` with `{"on": true}`) and
+`DELETE /api/prowlarr`.
 
 Files and folders in `DOWNLOAD_DIR` that no torrent owns, for example from a
 torrent removed while the server was down, are listed under Settings as
@@ -386,6 +393,8 @@ server/search.ts          asks every search source at once and keeps results by 
 server/prowlarr.ts        client for the Prowlarr that stream runs on 127.0.0.1
 server/prowlarr-runner.ts starts, stops and restarts that Prowlarr while search is on
 server/prowlarr-install.ts downloads Prowlarr from GitHub, checks its sha256, updates it
+server/prowlarr-api.ts    /api/prowlarr: its state, the sites it searches, Remove
+server/indexers.ts        lists Prowlarr's public sites and ticks them (step 6.4)
 server/disk-limit.ts      pauses downloads at the disk limit
 server/leftovers.ts       /api/leftovers: files in DOWNLOAD_DIR no torrent owns
 server/media-folder.ts    /api/media: the read-only MEDIA_DIR folder of your own videos
@@ -410,6 +419,7 @@ client/src/torrent-list.tsx the live torrent list and its file lists
 client/src/media-list.tsx   the media folder's videos, under the torrents
 client/src/tv-playlist.tsx  Watch on TV on the settings page: the DLNA server's name and the playlist address for VLC
 client/src/settings-panel.tsx Settings: the disk limit, usage and leftover files
+client/src/search-settings.tsx Settings: search and the Internet Archive on/off, sites to tick, Remove Prowlarr
 client/src/help-guide.tsx the Help button and its how-to guide
 client/src/ui/            design system components in Preact (Decision #27)
 client/src/styles/        design tokens and component styles

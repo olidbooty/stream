@@ -153,6 +153,11 @@ What `compose.yaml` sets up (Decision #39):
   container can't change it even by mistake; the image's user (uid 1000)
   only needs to be able to read it.
 
+- **Search.** The Internet Archive works as on any computer, but leave
+  **Search torrent sites** off for now: running Prowlarr inside the
+  container is step 6.7 and untested, and the slim image may lack
+  libraries it needs.
+
 `docker compose down` stops it cleanly (the client stops announcing first)
 and keeps the volume; `docker compose down -v` also deletes the downloads.
 
@@ -186,6 +191,64 @@ The player has its own address (`#play/...`), so Back returns to the list
 and the link opens the same video on another device. **Remove** asks first,
 because it deletes the downloaded files, and a failed torrent has **Retry**,
 which adds it again.
+
+### Finding torrents with Search
+
+**Search** in the header (or `#search`) looks for torrents from one page
+(milestone M7, Decision #44): one query goes to every source at once and the
+results come back in one list, with **Add** on each. It is built for a
+phone, since the TV has no keyboard; the TV plays what was added as usual.
+
+There are two kinds of source, both set up in the **Search** section at the
+top of the Settings page:
+
+- **Torrent sites, through Prowlarr.** Tick **Search torrent sites (runs
+  Prowlarr)**. The first time, stream downloads
+  [Prowlarr](https://github.com/Prowlarr/Prowlarr), a program that knows how
+  to search hundreds of torrent sites, from its GitHub releases into
+  `DOWNLOAD_DIR/.prowlarr` (about 100 MB, checked against GitHub's sha256)
+  and runs it out of sight on `127.0.0.1`. Settings shows the download and
+  then "Prowlarr is running", about a minute in all. You never open
+  Prowlarr yourself: stream starts and stops it with the server, restarts
+  it if it crashes, and updates it at most once a week. Then tick sites
+  under **Sites to search** (**Find a site** filters the list). Only
+  public sites that need no login are offered. Prowlarr tests a site as it
+  is ticked and Settings shows its answer; a site behind Cloudflare is
+  greyed as not supported. **Test ticked sites again** re-tests them all.
+  Until a site is ticked, only the Internet Archive is searched.
+- **The Internet Archive.** **Search the Internet Archive** (on by
+  default) searches archive.org for old films and TV that are free to
+  share. stream asks archive.org itself, so it works without Prowlarr and
+  on any computer.
+
+On the Search page, type a film or show and pick **Any**, **Film** or
+**TV**; TV adds optional **Season** and **Episode** boxes. Results come best
+seeded first, 30 at a time, as small tiles: the name, size, seeds, age and
+the site it came from, and tags from the name such as `1080p` or **Not for
+Roku** (the same guess as in [Marking files for a
+Roku](ARCHITECTURE.md#marking-files-for-a-roku)). **…** shows the seeder and
+leecher counts, the date, the source and the Roku reasons. A result with no
+seeders is greyed, as it probably won't download; Internet Archive results
+say **Web seeded** instead, since they download from archive.org's own
+servers. A torrent already in the list says **In your list**. **Add** adds it
+like a magnet link (the disk limit and saving for a restart apply) and goes
+back to the list, where it shows what is inside within seconds. If a site
+fails or takes over 15 seconds, a line above the results says so and the
+other results still show. While no source can search, the page says why
+("Search is off. Turn it on in Settings", "Search is starting, about a
+minute") with a **Settings** button.
+
+**Remove Prowlarr**, at the end of the Search section, turns search off and
+deletes `DOWNLOAD_DIR/.prowlarr` with the sites you ticked; turning search on
+again downloads it again. Prowlarr has builds for macOS and Linux on x64 and
+arm64; on Windows or a 32-bit machine, Settings says so and only the
+Internet Archive is searched. Search in the Docker image is not done yet
+(step 6.7), so in Docker leave **Search torrent sites** off and use the
+Internet Archive. Prowlarr is GPL-3.0 and runs as a separate program; none
+of its code is in stream.
+
+Which sites you tick and what you add from them is up to you. Only add what
+you have the right to download where you live.
 
 ### Watching on a TV with VLC
 
@@ -253,8 +316,12 @@ The page uses this API, and scripts can too:
 | `GET /api/media` | The media folder (step 5.3): `{"on": true, "videos": [...]}`, each video with `id`, `name`, `path` (relative to `MEDIA_DIR`), `length`, `media`, `sample`, `episode`, `title`, its `subtitles` as `{id, language}` and `roku`. `{"on": false, "videos": []}` without `MEDIA_DIR` |
 | `GET /api/media/files/:id/stream` | A media folder file's bytes, with `Range` like a torrent's. `404` for an unknown id or a file that has gone |
 | `GET /api/media/files/:id/subtitles.vtt` | A media folder `.srt` or `.vtt` file as WebVTT, like a torrent's. `400` for any other file |
-| `GET /api/search?q=...` | Search for torrents (step 6.1, Decision #44): `q` (up to 200 characters), `kind` `any` (default), `film` or `tv`, and for `tv` optional `season` and `episode`. Answers `{"results": [...], "errors": [...]}`, best seeded first, each result with `id`, `title`, `size`, `seeders`, `leechers`, `published`, `source`, `indexer`, `infoHash` and `added` (already in the list). A torrent found by several indexers is listed once. `errors` holds `{source, error}` for each source that failed or took over 15 seconds. `503` with `error` when no source can search, e.g. "Search is off. Turn it on in Settings" or "Search is starting, about a minute" |
+| `GET /api/search?q=...` | Search for torrents (step 6.1, Decision #44): `q` (up to 200 characters), `kind` `any` (default), `film` or `tv`, and for `tv` optional `season` and `episode`. Answers `{"results": [...], "errors": [...]}`, best seeded first, each result with `id`, `title`, `size`, `seeders`, `leechers`, `webSeeded` (an Internet Archive result, whose `seeders` is `null`), `published`, `source` (`Prowlarr` or `Internet Archive`), `indexer` (the site, for Prowlarr), `infoHash`, `added` (already in the list) and `roku` (what a Roku probably can't play, guessed from the title). A torrent found by several indexers is listed once. `errors` holds `{source, error}` for each source that failed or took over 15 seconds. `503` with `error` when no source can search, e.g. "Search is off. Turn it on in Settings" or "Search is starting, about a minute" |
 | `GET /api/prowlarr` | How the Prowlarr behind search is doing (step 6.2): `state` (`off`, `unsupported`, `installing`, `updating`, `starting`, `running` or `failed`), its `version`, download `progress` as `{received, total}` bytes while installing or updating, and `error` when it failed. Never its API key |
+| `GET /api/prowlarr/indexers` | The sites Settings offers (step 6.4): `{"available", "reason", "indexers": [...]}`, each with `name`, `title`, `description`, `language`, `on` (ticked), `busy`, `supported` (`false` behind Cloudflare) and `check`, the last test as `{ok, message, at}`. `available` is `false`, with `reason`, while Prowlarr isn't running |
+| `PUT /api/prowlarr/indexers/:name` with JSON `{"on": true}` | Tick a site (Prowlarr tests it first, so this can take up to 110 seconds) or untick it with `false`. Answers the site's row: a site Prowlarr refused stays unticked, with the reason in `check.message`. `404` for a name Prowlarr doesn't offer, `502` when Prowlarr itself fails, `504` when it doesn't answer in time, `503` while it isn't running |
+| `POST /api/prowlarr/indexers/check` | Test every ticked site again, and answer the list |
+| `DELETE /api/prowlarr` | Remove Prowlarr: turns search off and deletes `DOWNLOAD_DIR/.prowlarr`. Answers its state |
 | `POST /api/search/add` | Add a result by its `id` from the last 30 minutes, as JSON `{"id": "..."}`. Answers as `POST /api/torrents` does (`201`, `409`, `507`), plus `404` for an id it doesn't know or has forgotten and `502` when the source couldn't give the torrent. The page never sends a link (Decision #46) |
 | `GET /api/client` | Whether the torrent client is listening, its peer port and total speeds |
 | `GET /tv.m3u` | An M3U playlist for VLC: every video of every torrent with a file list, then the media folder's, samples left out, each with an absolute `...stream?play` URL. Named after the torrent, or after the file when a torrent has several videos. URLs use the host the playlist was fetched on, or the LAN address when that is `localhost`. `Cache-Control: no-store` |
@@ -357,12 +424,19 @@ curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
 ```
 
 Turning search on downloads and starts Prowlarr; `GET /api/prowlarr` shows
-how far it got. Once it runs, Settings lists Prowlarr's public torrent sites
-to tick (step 6.4); Prowlarr tests each site as it is ticked, and one behind
-Cloudflare is shown as not supported. Remove Prowlarr turns search off and
-deletes `DOWNLOAD_DIR/.prowlarr`. The same is at `/api/prowlarr/indexers`
-(`PUT /api/prowlarr/indexers/<name>` with `{"on": true}`) and
-`DELETE /api/prowlarr`.
+how far it got. Ticking sites is at `/api/prowlarr/indexers`, as in the table
+above, and how search works is in [Finding torrents with
+Search](#finding-torrents-with-search):
+
+```sh
+curl localhost:1234/api/prowlarr
+curl localhost:1234/api/prowlarr/indexers
+curl -X PUT localhost:1234/api/prowlarr/indexers/<name> \
+  -H 'Content-Type: application/json' -d '{"on": true}'
+curl 'localhost:1234/api/search?q=night+of+the+living+dead&kind=film'
+curl -X POST localhost:1234/api/search/add -H 'Content-Type: application/json' \
+  -d '{"id": "<id from the search>"}'
+```
 
 Files and folders in `DOWNLOAD_DIR` that no torrent owns, for example from a
 torrent removed while the server was down, are listed under Settings as
@@ -390,6 +464,7 @@ server/settings.ts        the user's settings in DOWNLOAD_DIR/.settings.json
 server/settings-api.ts    /api/settings
 server/search-api.ts      /api/search: search, and add a result by its id
 server/search.ts          asks every search source at once and keeps results by id
+server/internet-archive.ts the Internet Archive as a search source of stream's own
 server/prowlarr.ts        client for the Prowlarr that stream runs on 127.0.0.1
 server/prowlarr-runner.ts starts, stops and restarts that Prowlarr while search is on
 server/prowlarr-install.ts downloads Prowlarr from GitHub, checks its sha256, updates it
@@ -419,6 +494,8 @@ client/src/torrent-list.tsx the live torrent list and its file lists
 client/src/media-list.tsx   the media folder's videos, under the torrents
 client/src/tv-playlist.tsx  Watch on TV on the settings page: the DLNA server's name and the playlist address for VLC
 client/src/settings-panel.tsx Settings: the disk limit, usage and leftover files
+client/src/search-page.tsx  the Search page (#search) and its result tiles
+client/src/search-text.ts   the words on a search result's tile
 client/src/search-settings.tsx Settings: search and the Internet Archive on/off, sites to tick, Remove Prowlarr
 client/src/help-guide.tsx the Help button and its how-to guide
 client/src/ui/            design system components in Preact (Decision #27)

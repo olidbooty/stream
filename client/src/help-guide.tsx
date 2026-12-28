@@ -22,6 +22,17 @@ export const HELP_SECTIONS: Section[] = [
     ],
   },
   {
+    heading: 'Find a torrent with Search',
+    items: [
+      'Search, in the header, looks on the torrent sites ticked in Settings and in the Internet Archive at once, and lists what they find together.',
+      'Type a film or show and pick Any, Film or TV. For TV you can add a season and an episode.',
+      'The best seeded come first, each with its size, seeds, age and the site it came from. Press … for more, such as why a Roku may not play it. A greyed result has no seeders, so it probably won’t download.',
+      'Add starts it and takes you back to the list. One you already have says “In your list”.',
+      'Internet Archive results say “Web seeded”: they download from the Archive’s own servers, so they need no seeders.',
+      'If Search says it is off, press Settings to turn it on.',
+    ],
+  },
+  {
     heading: 'Watch in the browser',
     items: [
       'Press Play on a torrent to watch its main video while it downloads. You can seek ahead; that part downloads first.',
@@ -74,7 +85,9 @@ export const HELP_SECTIONS: Section[] = [
   {
     heading: 'Settings',
     items: [
-      'Settings, in the header, has the TV address, the switch for VLC’s Local network, and a disk limit. At the limit, downloads pause until you free space or raise it.',
+      'Settings, in the header, starts with Search: turn on “Search torrent sites” and stream downloads Prowlarr, the program that searches them (about 100 MB, once, about a minute). Then tick the sites to search; each is tested as you tick it, and one behind Cloudflare says “Not supported”.',
+      'The Internet Archive has its own switch there and works without Prowlarr. Remove Prowlarr turns search off and deletes it and the sites you ticked.',
+      'Settings also has the TV address, the switch for VLC’s Local network, and a disk limit. At the limit, downloads pause until you free space or raise it.',
       'Leftover files that no torrent owns are listed there too, each with a Delete button.',
     ],
   },

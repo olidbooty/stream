@@ -981,8 +981,10 @@ subtitle languages, with a warning only for problems that are certain.
   makes, so the page and the Roku marks can't describe one file in two ways.
 - **When it runs** (`server/torrent-inspect.ts`): the main video only, when
   the summary is built (every second, so lookups are cheap and start the read
-  in the background), not while the torrent is paused or still checking its
-  data. A read that takes over 60 seconds gives up with "Couldn't check the
+  in the background), not while the torrent is still checking its data. A
+  paused torrent is read only from pieces already on disk (a range with any
+  piece missing is refused before a stream opens, so nothing is fetched), and
+  read again once it is resumed. A read that takes over 60 seconds gives up with "Couldn't check the
   video yet", never a warning, and is tried again after 10 minutes, or at
   once when the file is complete. Other containers (AVI, TS, ...) are filled
   in from ffprobe once complete, when it is installed.

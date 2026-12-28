@@ -143,15 +143,66 @@ describe('Inspector', () => {
     expect(inspector.facts(real, 0).check).toBe('checking');
   });
 
-  it('reads nothing while the torrent is paused or still checking its data', () => {
+  it('reads nothing while the torrent is still checking its data', () => {
     const inspector = new Inspector();
     const real = add({ name: 'Film.mkv', content: FILM }, false);
 
     expect(inspector.facts(real, 0).check).toBe('checking');
-    torrent.simulateReady();
+    expect(torrent.files[0].readStreams).toHaveLength(0);
+  });
+
+  it('reads a paused torrent only from pieces already on disk', async () => {
+    const inspector = new Inspector();
+    const real = add({ name: 'Film.mkv', content: FILM });
     torrent.pause();
+
+    // Nothing on disk: nothing is read, so nothing is fetched.
+    inspector.facts(real, 0);
+    await inspector.idle();
     expect(inspector.facts(real, 0).check).toBe('unknown');
     expect(torrent.files[0].readStreams).toHaveLength(0);
+  });
+
+  it('reads a paused torrent whose header is on disk, as after a restart', async () => {
+    const inspector = new Inspector();
+    const real = add({ name: 'Film.mkv', content: FILM });
+    torrent.pause();
+    // The first 64 KiB block's pieces (16 KiB each).
+    torrent.simulatePieces([0, 1, 2, 3]);
+
+    inspector.facts(real, 0);
+    await inspector.idle();
+
+    expect(inspector.facts(real, 0).check).toBe('done');
+    expect(
+      torrent.files[0].readStreams.map(({ start, end }) => [start, end]),
+    ).toEqual([[0, 65_535]]);
+  });
+
+  it('reads a paused torrent whose file is complete', async () => {
+    const inspector = new Inspector();
+    const real = add({ name: 'Film.mkv', content: FILM });
+    torrent.simulateDone();
+    torrent.pause();
+
+    inspector.facts(real, 0);
+    await inspector.idle();
+
+    expect(inspector.facts(real, 0).check).toBe('done');
+  });
+
+  it('reads a paused torrent again once it is resumed', async () => {
+    const inspector = new Inspector();
+    const real = add({ name: 'Film.mkv', content: FILM });
+    torrent.pause();
+    inspector.facts(real, 0);
+    await inspector.idle();
+
+    torrent.resume();
+
+    expect(inspector.facts(real, 0).check).toBe('checking');
+    await inspector.idle();
+    expect(inspector.facts(real, 0).check).toBe('done');
   });
 
   it('leaves other containers to ffprobe once the file is complete', async () => {

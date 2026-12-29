@@ -1280,7 +1280,10 @@ page sends people there while search is off (`client/src/search-settings.tsx`).
   Internet Archive source on and off; it never needs Prowlarr. While
   Prowlarr downloads or starts, the page asks `GET /api/prowlarr` every 2 s.
   If Prowlarr runs but its sites can't be listed, the page says why above
-  where the list goes and asks again every 10 s.
+  where the list goes and asks again every 10 s. The server's calls to
+  Prowlarr that have no time limit of their own (listing sites, removing one)
+  give up after 15 s, so a frozen Prowlarr shows that line instead of
+  hanging; searches, adds and site tests keep their own longer limits.
 - **Sites.** `server/indexers.ts` lists Prowlarr's
   `GET /api/v1/indexer/schema` entries that are `public`, `torrent` and have
   an address of their own, so private sites, Usenet and generic feeds such

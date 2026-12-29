@@ -572,6 +572,7 @@ function searchSetup(
   settings: { searchOn: boolean; archiveOn?: boolean },
   prowlarr: ProwlarrStatus,
   indexers?: IndexersInfo,
+  listError?: string,
 ): HTMLElement {
   const never = () => new Promise<never>(() => {});
   const panel = searchSettings({
@@ -591,6 +592,7 @@ function searchSetup(
     settings: { archiveOn: true, ...settings },
     prowlarr,
     indexers,
+    listError,
   });
   return panel.element;
 }
@@ -1249,6 +1251,17 @@ export const entries: GalleryEntry[] = [
     component: 'Search settings',
     state: 'sites to tick',
     render: () => searchSetup({ searchOn: true }, PROWLARR_RUNNING, SITES),
+  },
+  {
+    component: 'Search settings',
+    state: 'sites couldn’t be listed',
+    render: () =>
+      searchSetup(
+        { searchOn: true },
+        PROWLARR_RUNNING,
+        undefined,
+        'Couldn’t list the sites: Prowlarr refused the API key. Trying again…',
+      ),
   },
   {
     component: 'Search settings',

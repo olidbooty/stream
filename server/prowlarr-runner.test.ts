@@ -14,8 +14,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  freePort,
   ProwlarrRunner,
   type ProwlarrStatus,
+  portFree,
   reasonFor,
 } from './prowlarr-runner.js';
 
@@ -32,6 +34,13 @@ const NO_RESULTS = new URL(
   '../test/fixtures/prowlarr/search-no-results.json',
   import.meta.url,
 ).pathname;
+
+// Whether this computer can listen on IPv6 at all.
+const IPV6 = await new Promise<boolean>((resolve) => {
+  const probe = createServer();
+  probe.once('error', () => resolve(false));
+  probe.listen(0, '::', () => probe.close(() => resolve(true)));
+});
 
 // The stand-in. A file "mode" in its data folder makes it crash at start
 // ("crash") or never answer /ping ("hang").
@@ -412,6 +421,112 @@ describe('ProwlarrRunner with a stand-in Prowlarr', () => {
     } finally {
       taken.close();
     }
+  });
+
+  // Skipped where IPv6 is off, as in the cloud sandbox.
+  it.skipIf(!IPV6)(
+    'skips a port taken on the IPv6 wildcard only (step 6.6)',
+    async () => {
+      const taken: Server = createServer();
+      await new Promise<void>((resolve) => taken.listen(port, '::', resolve));
+      try {
+        expect(await portFree(port)).toBe(false);
+        expect(await freePort(port)).toBe(port + 1);
+      } finally {
+        taken.close();
+      }
+    },
+  );
+
+  it('skips a port where something answers, even if it could be listened on', async () => {
+    const taken: Server = createServer();
+    await new Promise<void>((resolve) =>
+      taken.listen(port, '127.0.0.1', resolve),
+    );
+    try {
+      expect(await portFree(port)).toBe(false);
+    } finally {
+      taken.close();
+    }
+    expect(await portFree(port)).toBe(true);
+  });
+
+  it('stops and says so when another Prowlarr answers with a different key', async () => {
+    // As if another Prowlarr took the port after it was checked: it
+    // answers /ping but refuses stream's key.
+    const stranger = (async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ) => {
+      if (String(input).endsWith('/api/v1/system/status')) {
+        return new Response(null, { status: 401 });
+      }
+      return fakeFetch(input, init);
+    }) as typeof fetch;
+    const prowlarr = runner({ fetch: stranger });
+    await prowlarr.setOn(true);
+    expect(prowlarr.status()).toMatchObject({
+      state: 'failed',
+      error: `another program, perhaps your own Prowlarr, is using port ${port}`,
+    });
+    expect(prowlarr.client()).toBeNull();
+    const [start] = starts(dir);
+    await until(() => !alive(start.pid));
+  });
+
+  describe('a download cut off partway (step 6.6)', () => {
+    const cutOff = (times: number) => {
+      let left = times;
+      return (async (input: string | URL | Request, init?: RequestInit) => {
+        if (
+          String(input).startsWith(
+            'https://release-assets.githubusercontent.com/',
+          ) &&
+          left > 0
+        ) {
+          left--;
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new Uint8Array(10));
+                controller.error(
+                  new TypeError('terminated', {
+                    cause: Object.assign(new Error('other side closed'), {
+                      code: 'UND_ERR_SOCKET',
+                    }),
+                  }),
+                );
+              },
+            }),
+          );
+        }
+        return fakeFetch(input, init);
+      }) as typeof fetch;
+    };
+    const cause =
+      'DownloadInterrupted: The Prowlarr download was interrupted after 0 MB <- TypeError: terminated <- Error: other side closed [UND_ERR_SOCKET]';
+
+    it('is tried again, and the reason logged', async () => {
+      const prowlarr = runner({ fetch: cutOff(2) });
+      await prowlarr.setOn(true);
+      expect(prowlarr.status().state).toBe('running');
+      expect(logs).toContain(`Prowlarr: ${cause}; trying again (2 of 3)`);
+      expect(logs).toContain(`Prowlarr: ${cause}; trying again (3 of 3)`);
+    });
+
+    it('fails after 3 tries with a plain reason, and logs the cause', async () => {
+      const prowlarr = runner({ fetch: cutOff(3) });
+      await prowlarr.setOn(true);
+      expect(prowlarr.status()).toMatchObject({
+        state: 'failed',
+        error: 'The Prowlarr download was interrupted after 0 MB',
+      });
+      expect(logs).toContain(
+        `Prowlarr: The Prowlarr download was interrupted after 0 MB (${cause})`,
+      );
+      expect(existsSync(join(dir, 'download.tar.gz'))).toBe(false);
+      expect(starts(dir)).toEqual([]);
+    });
   });
 
   describe('updates (Decision #47)', () => {

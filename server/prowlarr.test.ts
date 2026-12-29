@@ -246,3 +246,49 @@ describe('magnetFromHash', () => {
     expect(magnetFromHash({ title: 'x' })).toBeNull();
   });
 });
+
+describe('Prowlarr calls that would hang (step 6.6)', () => {
+  // As a frozen Prowlarr: accepts the call and never answers.
+  const frozen = (async (_input: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () =>
+        reject(init.signal?.reason),
+      );
+    })) as typeof fetch;
+
+  it('gives up on a call with no signal of its own', async () => {
+    const prowlarr = new Prowlarr({
+      url: URL_,
+      apiKey: KEY,
+      fetch: frozen,
+      timeoutMs: 50,
+    });
+    await expect(prowlarr.indexers()).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+    await expect(prowlarr.indexerSchemas()).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+  });
+
+  it('leaves a call with its own signal to that signal', async () => {
+    const prowlarr = new Prowlarr({
+      url: URL_,
+      apiKey: KEY,
+      fetch: frozen,
+      timeoutMs: 50,
+    });
+    const own = new AbortController();
+    const search = prowlarr.search(query(), own.signal);
+    let settled = false;
+    search
+      .catch(() => {})
+      .finally(() => {
+        settled = true;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(settled).toBe(false);
+    own.abort();
+    await expect(search).rejects.toBeDefined();
+  });
+});

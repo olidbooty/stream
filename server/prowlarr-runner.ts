@@ -1,13 +1,14 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { writeFileAtomically } from './atomic-file.js';
 import { Prowlarr } from './prowlarr.js';
 import {
   BINARY_PATH,
+  DownloadInterrupted,
   type DownloadProgress,
   downloadRelease,
   InstallError,
@@ -35,6 +36,9 @@ export const UPDATE_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
 export const READY_TIMEOUT_MS = 60_000;
 // Then it is left stopped and the error is shown.
 export const MAX_RESTARTS = 3;
+// A download cut off partway (a dropped connection, step 6.6) is tried this
+// many times in all.
+export const DOWNLOAD_TRIES = 3;
 // A run this long counts as working, so later crashes start a new count.
 const STEADY_MS = 10 * 60 * 1000;
 const RESTART_DELAY_MS = 1000;
@@ -111,6 +115,30 @@ function errorText(err: unknown): string {
   if (err instanceof InstallError) return err.message;
   if (err instanceof Error && err.message) return err.message;
   return String(err);
+}
+
+// The error and every cause behind it, for the log: fetch's "terminated"
+// says nothing without its cause.
+export function errorChain(err: unknown): string {
+  const parts: string[] = [];
+  let next: unknown = err;
+  for (
+    let depth = 0;
+    next !== undefined && next !== null && depth < 5;
+    depth++
+  ) {
+    if (next instanceof Error) {
+      const code = (next as NodeJS.ErrnoException).code;
+      parts.push(
+        `${next.name}: ${next.message || '(no message)'}${code ? ` [${code}]` : ''}`,
+      );
+      next = next.cause;
+    } else {
+      parts.push(String(next));
+      break;
+    }
+  }
+  return parts.join(' <- ');
 }
 
 export class ProwlarrRunner {
@@ -228,8 +256,12 @@ export class ProwlarrRunner {
     for (const listener of this.#listeners) listener(this.#status);
   }
 
-  #fail(error: string): void {
-    this.#log(`Prowlarr: ${error}`);
+  #fail(error: string, cause?: unknown): void {
+    this.#log(
+      cause === undefined
+        ? `Prowlarr: ${error}`
+        : `Prowlarr: ${error} (${errorChain(cause)})`,
+    );
     this.#set({ state: 'failed', progress: null, error });
   }
 
@@ -249,7 +281,7 @@ export class ProwlarrRunner {
       await this.#launch(abort.signal);
     } catch (err) {
       if (abort.signal.aborted) return;
-      this.#fail(errorText(err));
+      this.#fail(errorText(err), err);
     } finally {
       if (this.#abort === abort) this.#abort = null;
     }
@@ -327,11 +359,28 @@ export class ProwlarrRunner {
     );
     const file = join(this.dir, 'download.tar.gz');
     try {
-      await downloadRelease(release, file, {
-        fetch: this.#fetch,
-        signal,
-        onProgress: (progress) => this.#set({ progress }),
-      });
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await downloadRelease(release, file, {
+            fetch: this.#fetch,
+            signal,
+            onProgress: (progress) => this.#set({ progress }),
+          });
+          break;
+        } catch (err) {
+          if (
+            !(err instanceof DownloadInterrupted) ||
+            signal.aborted ||
+            attempt >= DOWNLOAD_TRIES
+          ) {
+            throw err;
+          }
+          this.#log(
+            `Prowlarr: ${errorChain(err)}; trying again (${attempt + 1} of ${DOWNLOAD_TRIES})`,
+          );
+          this.#set({ progress: { received: 0, total: release.size } });
+        }
+      }
       await unpackRelease(file, this.#appDir);
     } catch (err) {
       if (signal.aborted) throw err;
@@ -435,6 +484,19 @@ export class ProwlarrRunner {
     const url = `http://127.0.0.1:${port}`;
     const ready = await this.#waitUntilUp(url, signal, exited);
     if (!ready || this.#child !== child) return;
+    // Another Prowlarr that freePort missed answers /ping too, but not with
+    // this key.
+    if (await this.#refusesKey(url, saved.apiKey, signal)) {
+      this.#log(
+        `Prowlarr: something else on port ${port} refused stream's key, stopping ours`,
+      );
+      await this.#kill();
+      this.#fail(
+        `another program, perhaps your own Prowlarr, is using port ${port}`,
+      );
+      return;
+    }
+    if (this.#child !== child) return;
     this.#client = new Prowlarr({
       url,
       apiKey: saved.apiKey,
@@ -474,6 +536,25 @@ export class ProwlarrRunner {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
     return false;
+  }
+
+  // Whether what answers on `url` turns down stream's key, i.e. isn't the
+  // Prowlarr stream started. Any other answer, or none, is left to search.
+  async #refusesKey(
+    url: string,
+    apiKey: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    try {
+      const res = await this.#fetch(`${url}/api/v1/system/status`, {
+        headers: { 'X-Api-Key': apiKey, Accept: 'application/json' },
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      });
+      void res.body?.cancel();
+      return res.status === 401;
+    } catch {
+      return false;
+    }
   }
 
   #exited(child: ChildProcess, why: string, startedAt: number): void {
@@ -568,20 +649,50 @@ async function killAndWait(pid: number, timeoutMs: number): Promise<void> {
   }
 }
 
-// `first` if nothing listens there on 127.0.0.1, else the next free one.
+// `first` if it is free, else the next free one. Free means nothing answers
+// on it and it can be listened on both on 127.0.0.1 and on the IPv6
+// wildcard: a Prowlarr of the user's own on [::]:9696 doesn't stop a Mac
+// listening on 127.0.0.1:9696 too (step 6.6).
 export async function freePort(first: number): Promise<number> {
   for (let port = first; port < first + PORTS_TRIED; port++) {
-    if (await canListen(port)) return port;
+    if (await portFree(port)) return port;
   }
   throw new Error(
     `ports ${first} to ${first + PORTS_TRIED - 1} are all in use`,
   );
 }
 
-function canListen(port: number): Promise<boolean> {
+export async function portFree(port: number): Promise<boolean> {
+  if (await answers(port, '127.0.0.1')) return false;
+  if (await answers(port, '::1')) return false;
+  if (!(await canListen(port, '127.0.0.1'))) return false;
+  return canListen(port, '::');
+}
+
+// Where IPv6 is off, '::' can't be listened on at all, which doesn't make
+// the port taken.
+const NO_IPV6 = new Set(['EAFNOSUPPORT', 'EADDRNOTAVAIL', 'EPROTONOSUPPORT']);
+
+function canListen(port: number, host: string): Promise<boolean> {
   return new Promise((resolve) => {
     const server = createServer();
-    server.once('error', () => resolve(false));
-    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
+    server.once('error', (err: NodeJS.ErrnoException) =>
+      resolve(host === '::' && NO_IPV6.has(err.code ?? '')),
+    );
+    server.listen(port, host, () => server.close(() => resolve(true)));
+  });
+}
+
+// Whether something accepts a connection on host:port.
+function answers(port: number, host: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ port, host });
+    const done = (result: boolean) => {
+      socket.destroy();
+      resolve(result);
+    };
+    socket.setTimeout(1000, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
   });
 }

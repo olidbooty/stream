@@ -1243,14 +1243,22 @@ only counts torrents.
   update keeps the old build running. If GitHub doesn't answer, the
   installed build starts anyway.
 - **Start.** `Prowlarr -nobrowser -data=<dir>` as a child process, on
-  `127.0.0.1` port `9696` or the next free one, with
+  `127.0.0.1` port `9696` or the next free one (free means nothing answers
+  on `127.0.0.1` or `::1` and it can be listened on at both `127.0.0.1` and
+  the IPv6 wildcard, so a Prowlarr of the user's own on `[::]:9696` is seen),
+  with
   `PROWLARR__AUTH__APIKEY` (32 hex characters stream generated once and keeps
   in `state.json`), `PROWLARR__AUTH__METHOD=Basic` and
   `PROWLARR__AUTH__REQUIRED=Enabled` (so `/initialize.json` doesn't hand out
   the key), and its updater off (`PROWLARR__UPDATE__MECHANISM=External`,
   `PROWLARR__UPDATE__AUTOMATICALLY=False`). It counts as running once
-  `/ping` answers, within 60 seconds; until then search says "Search is
-  starting".
+  `/ping` answers, within 60 seconds, and `/api/v1/system/status` doesn't
+  refuse its key; until then search says "Search is starting". A refused key
+  means another Prowlarr took the port, so stream stops its own and says the
+  port is in use.
+- **Download cut off.** A release download whose connection drops partway
+  is tried 3 times in all; the log keeps the error's whole cause chain
+  (fetch's own message is only "terminated").
 - **Stop and crashes.** Turning search off or stopping stream sends
   `SIGTERM`, then `SIGKILL` after 5 seconds. If it dies on its own it is
   restarted up to 3 times (a run of 10 minutes starts a new count), then left
@@ -1271,6 +1279,11 @@ page sends people there while search is off (`client/src/search-settings.tsx`).
   (on by default, also in a settings file saved before it existed) turns the
   Internet Archive source on and off; it never needs Prowlarr. While
   Prowlarr downloads or starts, the page asks `GET /api/prowlarr` every 2 s.
+  If Prowlarr runs but its sites can't be listed, the page says why above
+  where the list goes and asks again every 10 s. The server's calls to
+  Prowlarr that have no time limit of their own (listing sites, removing one)
+  give up after 15 s, so a frozen Prowlarr shows that line instead of
+  hanging; searches, adds and site tests keep their own longer limits.
 - **Sites.** `server/indexers.ts` lists Prowlarr's
   `GET /api/v1/indexer/schema` entries that are `public`, `torrent` and have
   an address of their own, so private sites, Usenet and generic feeds such

@@ -10,6 +10,9 @@ import { Field } from './ui/field.js';
 
 // While Prowlarr downloads or starts, its state is asked for this often.
 export const STATUS_POLL_MS = 2000;
+// While Prowlarr runs but its sites couldn't be listed, they are asked for
+// again this often, so the list comes back without a reload.
+export const SITES_RETRY_MS = 10_000;
 
 export interface SearchSettingsOptions {
   api: Pick<
@@ -38,6 +41,7 @@ export interface SearchSettings {
     settings: Pick<SettingsInfo, 'searchOn' | 'archiveOn'>;
     prowlarr: ProwlarrStatus;
     indexers?: IndexersInfo;
+    listError?: string;
   }): void;
 }
 
@@ -118,6 +122,8 @@ interface State {
   removing: boolean;
   error: string;
   sitesError: string;
+  // Why the sites couldn't be listed; shown outside the hidden list.
+  listError: string;
 }
 
 interface ViewProps extends State {
@@ -208,6 +214,13 @@ function View(props: ViewProps) {
       </p>
       <p class="field__error" role="alert" hidden={!props.error}>
         {props.error}
+      </p>
+      <p
+        class="field__error"
+        role="alert"
+        hidden={!props.searchOn || !props.listError || !!indexers?.available}
+      >
+        {props.listError}
       </p>
       <div
         class="settings search-settings__sites"
@@ -310,6 +323,7 @@ export function searchSettings({
     removing: false,
     error: '',
     sitesError: '',
+    listError: '',
   };
   let shown = true;
   let polling = false;
@@ -337,10 +351,10 @@ export function searchSettings({
 
   async function loadIndexers(): Promise<void> {
     try {
-      set({ indexers: await api.getIndexers() });
+      set({ indexers: await api.getIndexers(), listError: '' });
     } catch (err) {
       set({
-        sitesError: `Couldn’t list the sites: ${errorMessage(err, 'something went wrong')}`,
+        listError: `Couldn’t list the sites: ${errorMessage(err, 'something went wrong')}. Trying again…`,
       });
     }
   }
@@ -362,13 +376,29 @@ export function searchSettings({
     poll();
   }
 
+  // Running, but the sites couldn't be listed (e.g. Prowlarr refused the
+  // key): ask again, as nothing else would until a reload.
+  function sitesMissing(): boolean {
+    return (
+      state.searchOn &&
+      state.prowlarr.state === 'running' &&
+      !state.indexers?.available
+    );
+  }
+
   function poll(): void {
-    if (polling || !shown || !settling(state.prowlarr, state.searchOn)) return;
+    if (polling || !shown) return;
+    const ms = settling(state.prowlarr, state.searchOn)
+      ? STATUS_POLL_MS
+      : sitesMissing()
+        ? SITES_RETRY_MS
+        : null;
+    if (ms === null) return;
     polling = true;
     setTimer(() => {
       polling = false;
       if (shown) void loadStatus().catch(() => poll());
-    }, STATUS_POLL_MS);
+    }, ms);
   }
 
   async function load(): Promise<void> {
@@ -477,8 +507,9 @@ export function searchSettings({
       draw();
       if (shown) poll();
     },
-    show({ settings, prowlarr, indexers }) {
+    show({ settings, prowlarr, indexers, listError = '' }) {
       set({
+        listError,
         loaded: true,
         searchOn: settings.searchOn,
         archiveOn: settings.archiveOn,

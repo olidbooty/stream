@@ -47,7 +47,14 @@ export interface ProwlarrOptions {
   apiKey: string;
   // Tests pass a fake.
   fetch?: typeof fetch;
+  // How long a call given no signal of its own waits (REQUEST_TIMEOUT_MS).
+  timeoutMs?: number;
 }
+
+// A call with no signal of its own, such as listing the sites, gives up
+// after this, so a frozen Prowlarr (step 6.6) can't hang the page. Searches,
+// adds and site tests pass their own, longer signals.
+export const REQUEST_TIMEOUT_MS = 15_000;
 
 export class ProwlarrError extends Error {}
 
@@ -113,11 +120,18 @@ export class Prowlarr {
   readonly origin: string;
   readonly #apiKey: string;
   readonly #fetch: typeof fetch;
+  readonly #timeoutMs: number;
 
-  constructor({ url, apiKey, fetch: fetchImpl = fetch }: ProwlarrOptions) {
+  constructor({
+    url,
+    apiKey,
+    fetch: fetchImpl = fetch,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  }: ProwlarrOptions) {
     this.origin = new URL(url).origin;
     this.#apiKey = apiKey;
     this.#fetch = fetchImpl;
+    this.#timeoutMs = timeoutMs;
   }
 
   // The search URL for a query. Season and episode go in the query as
@@ -319,9 +333,10 @@ export class Prowlarr {
 
   #request(
     url: URL,
-    signal?: AbortSignal,
+    given?: AbortSignal,
     init: { method?: string; body?: string } = {},
   ): Promise<Response> {
+    const signal = given ?? AbortSignal.timeout(this.#timeoutMs);
     return this.#fetch(url, {
       ...init,
       headers: {

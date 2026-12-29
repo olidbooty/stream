@@ -548,7 +548,10 @@ const SITES: IndexersInfo = {
       check: { ok: true, message: null, at: TESTED },
     }),
     site('knaben', 'Knaben', { busy: true }),
-    site('limetorrents', 'LimeTorrents'),
+    site('limetorrents', 'LimeTorrents', {
+      on: true,
+      check: { ok: true, message: null, at: TESTED },
+    }),
     site('rutracker-ru', 'RuTracker.RU', { language: 'ru-RU' }),
     site('magnetdownload', 'MagnetDownload', {
       check: {
@@ -1247,10 +1250,20 @@ export const entries: GalleryEntry[] = [
         },
       ),
   },
+  // Step 6.8: only the ticked sites; Choose sites opens every one.
   {
     component: 'Search settings',
-    state: 'sites to tick',
+    state: 'ticked sites',
     render: () => searchSetup({ searchOn: true }, PROWLARR_RUNNING, SITES),
+  },
+  {
+    component: 'Search settings',
+    state: 'no sites ticked',
+    render: () =>
+      searchSetup({ searchOn: true }, PROWLARR_RUNNING, {
+        ...SITES,
+        indexers: SITES.indexers.map((row) => ({ ...row, on: false })),
+      }),
   },
   {
     component: 'Search settings',

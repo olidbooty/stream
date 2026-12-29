@@ -7,6 +7,7 @@ import {
   indexerNote,
   matchesFilter,
   prowlarrText,
+  SITES_RETRY_MS,
   STATUS_POLL_MS,
   searchSettings,
   settling,
@@ -214,6 +215,39 @@ describe('searchSettings', () => {
     ]);
     expect(panel.element.textContent).toContain('1 ticked.');
     expect(timers).toHaveLength(0);
+  });
+
+  it('says why the sites couldn’t be listed and asks again until they are (step 6.6)', async () => {
+    const { panel, api, timers } = setUp({
+      settings: { ...SETTINGS, searchOn: true },
+      prowlarr: RUNNING,
+    });
+    api.getIndexers.mockRejectedValueOnce(
+      new ApiError(502, 'Prowlarr refused the API key'),
+    );
+    await panel.load();
+    const alert = [
+      ...panel.element.querySelectorAll<HTMLElement>('[role="alert"]'),
+    ].find((item) => item.textContent?.includes('list the sites'));
+    expect(alert?.textContent).toBe(
+      'Couldn’t list the sites: Prowlarr refused the API key. Trying again…',
+    );
+    expect(alert?.hidden).toBe(false);
+    expect(
+      (panel.element.querySelector('.search-settings__sites') as HTMLElement)
+        .hidden,
+    ).toBe(true);
+    expect(timers).toHaveLength(1);
+
+    timers.shift()?.();
+    await flush();
+    await flush();
+    expect(alert?.hidden).toBe(true);
+    expect(
+      panel.element.querySelectorAll('.search-settings__site'),
+    ).toHaveLength(3);
+    expect(timers).toHaveLength(0);
+    expect(SITES_RETRY_MS).toBe(10_000);
   });
 
   it('ticks a site and shows what Prowlarr found', async () => {

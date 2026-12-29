@@ -48,6 +48,11 @@ export interface ProwlarrRelease {
 
 export class InstallError extends Error {}
 
+// The connection went partway through the download; trying again may work.
+export class DownloadInterrupted extends InstallError {
+  override name = 'DownloadInterrupted';
+}
+
 interface GitHubAsset {
   name?: unknown;
   size?: unknown;
@@ -214,6 +219,13 @@ export async function downloadRelease(
       }
       onProgress?.({ received, total });
     }
+  } catch (err) {
+    if (err instanceof InstallError || signal?.aborted) throw err;
+    // fetch says only "terminated"; the cause, kept for the log, says why.
+    throw new DownloadInterrupted(
+      `The Prowlarr download was interrupted after ${Math.round(received / 1e6)} MB`,
+      { cause: err },
+    );
   } finally {
     out.end();
     await closed;

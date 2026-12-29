@@ -5,6 +5,7 @@ import type {
   SearchQuery,
   TorrentInput,
 } from './prowlarr.js';
+import { parseRelease, type Work, workKey } from './release-name.js';
 import { rokuIssuesFromName } from './roku.js';
 
 // Step 6.1: one search asks every source at once and merges what they find
@@ -36,6 +37,29 @@ export interface SearchResult {
   // Step 6.3: what a Roku probably can't play, guessed from the name like a
   // file's (4.2c), e.g. ["HEVC video"]. Empty when the name says nothing.
   roku: string[];
+  // Step 6.9: the film or show the name is a version of, which the Search
+  // page groups by and finds a poster for; null when the name doesn't read
+  // as one.
+  work: SearchWork | null;
+}
+
+// A result's film or show, with what the page groups it by: key, and
+// titleKey, the same without the year, so a name with no year can join the
+// group of the same title.
+export interface SearchWork extends Work {
+  key: string;
+  titleKey: string;
+}
+
+export function searchWork(title: string, plain: boolean): SearchWork | null {
+  const work = parseRelease(title, { plain });
+  return work
+    ? {
+        ...work,
+        key: workKey(work),
+        titleKey: workKey({ ...work, year: null }),
+      }
+    : null;
 }
 
 // What a source finds, before the server gives it an id.
@@ -260,6 +284,8 @@ export async function search(
         infoHash: hit.infoHash,
         added: hit.infoHash ? added(hit.infoHash) : false,
         roku: rokuIssuesFromTitle(hit.title),
+        // The Internet Archive's titles are already a film's name.
+        work: searchWork(hit.title, hit.webSeeded ?? false),
       };
       const same = hit.infoHash ? byHash.get(hit.infoHash) : undefined;
       if (same && compareResults(same, result) <= 0) continue;

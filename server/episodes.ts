@@ -20,13 +20,13 @@ export interface Episode {
 
 // SxxEyy, with optional double episodes and separators: S01E02, s1e2,
 // S01.E02, S01 E02, S01E01E02, S01E01-E02.
-const SXE =
+export const SXE =
   /(?<![a-z0-9])s(\d{1,2})[ ._-]?e(\d{1,3})(?:(?:[ ._-]?e|-)(\d{1,3}))?(?![0-9])/i;
 // 1x02 or 01x02. Two or three episode digits and boundaries on both sides
 // keep 1920x1080 and x264 out.
-const NXN = /(?<![a-z0-9])(\d{1,2})x(\d{2,3})(?![a-z0-9])/i;
+export const NXN = /(?<![a-z0-9])(\d{1,2})x(\d{2,3})(?![a-z0-9])/i;
 // Season 1 Episode 2.
-const WORDS =
+export const WORDS =
   /(?<![a-z0-9])season[ ._-]?(\d{1,2})[ ._-]*episode[ ._-]?(\d{1,3})(?![0-9])/i;
 // A season folder: "Season 2", "S02" or "Series 2".
 const SEASON_FOLDER = /^(?:season|series|s)[ ._-]?(\d{1,2})$/i;
@@ -36,10 +36,11 @@ const FOLDER_EPISODE =
   /(?:(?<![a-z0-9])(?:e|ep|episode)[ ._-]?(\d{1,3})(?![0-9]))|^(\d{1,3})(?=[ ._-])/i;
 // Where release details start, ending the show or episode title: a
 // resolution, source, codec or tag such as 1080p, WEB-DL, x264 or REPACK.
-const RELEASE_TAG =
+export const RELEASE_TAG =
   /(?<![a-z0-9])(?:\d{3,4}p|4k|uhd|hdr|web(?:-?dl|-?rip)?|hdtv|bluray|blu-ray|brrip|bdrip|dvdrip|xvid|divx|[xh][ .]?26[45]|hevc|avc|aac|ac3|ddp?5[ .]1|proper|repack|internal|amzn|nf|dsnp|hulu)(?![a-z0-9])/i;
 // A season-pack name with no episode: "Show S01" or "Show Season 1".
-const SEASON_ONLY = /(?<![a-z0-9])(?:s|season[ ._-]?)(\d{1,2})(?![a-z0-9])/i;
+export const SEASON_ONLY =
+  /(?<![a-z0-9])(?:s|season[ ._-]?)(\d{1,2})(?![a-z0-9])/i;
 
 function withoutExtension(name: string): string {
   const dot = name.lastIndexOf('.');
@@ -48,7 +49,7 @@ function withoutExtension(name: string): string {
 
 // Dots and underscores as spaces, release details and the group cut off,
 // and no separators left at either end. Null when nothing readable is left.
-function clean(text: string): string | null {
+export function clean(text: string): string | null {
   let result = text.replace(/[._]+/g, ' ');
   const tag = RELEASE_TAG.exec(result);
   if (tag) result = result.slice(0, tag.index);

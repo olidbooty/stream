@@ -37,6 +37,7 @@ describe('disk limit', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     saved = new SavedTorrents(downloadDir);
     // Checked by hand in these tests rather than on the timer.
@@ -120,6 +121,7 @@ describe('disk limit', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     disk.check();
     expect(busy.paused).toBe(false);
@@ -157,6 +159,7 @@ describe('disk limit', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     disk.check();
     expect(torrent.paused).toBe(true);
@@ -209,6 +212,7 @@ describe('disk limit', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
         diskUsed: 250,
         diskLimitReached: false,
       });
@@ -226,6 +230,7 @@ describe('disk limit', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
@@ -234,6 +239,7 @@ describe('disk limit', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
         diskUsed: 1000,
         diskLimitReached: false,
       });
@@ -246,6 +252,7 @@ describe('disk limit', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       });
     });
 
@@ -260,6 +267,7 @@ describe('disk limit', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
         diskLimitReached: false,
       });
       expect(disk.usage().limit).toBeNull();
@@ -273,6 +281,7 @@ describe('disk limit', () => {
           dlnaOn: true,
           searchOn: false,
           archiveOn: true,
+          postersOn: true,
         },
         {
           diskLimitOn: true,
@@ -280,6 +289,7 @@ describe('disk limit', () => {
           dlnaOn: true,
           searchOn: false,
           archiveOn: true,
+          postersOn: true,
         },
         {
           diskLimitOn: true,
@@ -287,6 +297,7 @@ describe('disk limit', () => {
           dlnaOn: true,
           searchOn: false,
           archiveOn: true,
+          postersOn: true,
         },
         [1],
       ]) {
@@ -309,6 +320,7 @@ describe('disk limit', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       });
     });
   });

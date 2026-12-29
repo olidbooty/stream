@@ -54,6 +54,7 @@ function setUp({
     dlnaOn: true,
     searchOn: running,
     archiveOn: true,
+    postersOn: true,
   });
   const remove = vi.fn(async () => {
     status = { state: 'off', version: null, progress: null, error: null };

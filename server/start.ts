@@ -8,6 +8,7 @@ import { caffeinate, KeepAwake, keepAwakeEnabled } from './keep-awake.js';
 import { MdnsResponder, mdnsEnabled } from './mdns.js';
 import { mediaDirFrom, scanFolder } from './media-folder.js';
 import { lanAddresses, lanInterfaces } from './network.js';
+import { POSTERS_DIR, Posters } from './posters.js';
 import { PROWLARR_DIR, ProwlarrRunner } from './prowlarr-runner.js';
 import { qrCode } from './qr-code.js';
 import { SavedTorrents } from './saved-torrents.js';
@@ -64,6 +65,15 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
   const prowlarr = new ProwlarrRunner({
     dir: join(config.downloadDir, PROWLARR_DIR),
   });
+
+  // Step 6.9: posters for search results, with the TMDB key typed into
+  // Settings or TMDB_KEY.
+  const posters = new Posters({
+    dir: join(config.downloadDir, POSTERS_DIR),
+    on: () => settings.get().postersOn,
+    envKey: process.env.TMDB_KEY,
+  });
+  await posters.load();
 
   const client = createTorrentClient({ ...config, webrtc });
 
@@ -138,6 +148,7 @@ export async function start({ webrtc }: { webrtc: boolean }): Promise<void> {
     archiveSource: internetArchiveSource({
       on: () => settings.get().archiveOn,
     }),
+    posters,
   });
   let ssdp: SsdpServer | undefined;
   let mdns: MdnsResponder | undefined;

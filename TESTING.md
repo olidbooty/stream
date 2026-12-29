@@ -446,6 +446,18 @@ only be checked with the real client and real devices. Check them by hand:
     no `Prowlarr`). Start it again: search comes back on by itself. Remove
     Prowlarr should delete `DOWNLOAD_DIR/.prowlarr`.
 
+13. For search posters (step 6.9a), on the computer that runs the server:
+    under Settings, Posters, paste the TMDB API Read Access Token from
+    themoviedb.org/settings/api and save it: it should say the key is
+    saved, and the box should not show it again. On the Search page in
+    Chrome or Firefox and on the phone, search for a film (for example
+    *Night of the Living Dead*) and a show with a season: each should be
+    one group with the right poster and title, its versions underneath.
+    A name that is no film or show stays a tile of its own. Turn **Show
+    posters in search results** off: groups stay, with no picture boxes,
+    and the server log shows no lookups. `DOWNLOAD_DIR/.posters` should
+    hold `tmdb-key`, `lookups.json` and the images.
+
 Real peer tests use your network and upload to the swarm (see
 [ARCHITECTURE.md](ARCHITECTURE.md#seeding)). Remove test torrents afterwards
 and clear the download directory.

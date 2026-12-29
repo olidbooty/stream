@@ -1316,6 +1316,54 @@ page sends people there while search is off (`client/src/search-settings.tsx`).
   (`test/mocks/prowlarr-indexers.ts`) written from Prowlarr's source, not
   recorded; a real Prowlarr is first used in step 6.6.
 
+### Posters for search results (step 6.9)
+
+Decision #50. The Search page groups results by the film or show their name
+is a version of, with one poster and clean title per group and the versions
+underneath.
+
+- **Reading the name.** `server/release-name.ts` `parseRelease()` reuses
+  3.14's episode markers and release tags (`server/episodes.ts`): an
+  `S01E02`, `1x02`, season or season range makes it a show (with any year
+  at the end of the show's name taken off); otherwise the last year before
+  the release tags makes it a film, so `2001 A Space Odyssey 1968` and
+  `Blade Runner 2049 2017` read right. Site prefixes such as `[YTS.MX]` go.
+  A name with neither a year nor a release tag is no film or show
+  (`debian-12.1.0-amd64-DVD-1.iso`), except from the Internet Archive,
+  whose titles are already a film's name. Each result carries it as `work`
+  with a `key` (kind, title folded to lower case without accents or
+  punctuation, and year) and a `titleKey` without the year.
+- **Grouping** is on the page (`client/src/search-groups.ts`), in the order
+  of each group's best result. Remakes stay apart by year; a name with no
+  year joins the group of the same title when only one year was found.
+  Three versions show, then **more versions**. Paging counts groups.
+- **Lookups.** The page asks `GET /api/search/poster` for the groups on
+  screen. `server/posters.ts` asks TMDB (`/3/search/movie` or
+  `/3/search/tv`, the first answer, asked again without the year if the
+  year finds nothing) when the owner has given a key, and TVmaze
+  (`/search/shows`, the first that premiered in the year, else the best)
+  for shows without one. Films without a key get no lookup and show their
+  first letter. Only the cleaned title and year are sent. At most 4 lookups
+  run at once (TVmaze allows 20 calls in 10 seconds), each with 8 seconds;
+  the same title asked twice at once is asked once. Answers are kept in
+  `DOWNLOAD_DIR/.posters/lookups.json` by database and key: found for 30
+  days, not found for a day, failures not at all. A new key forgets TMDB's
+  misses.
+- **Images** are fetched by the server, only from `https://image.tmdb.org`
+  and `https://static.tvmaze.com`, at most 2 MiB, JPEG, PNG or WebP, no
+  redirects, and kept in `.posters/images` under an id from the address's
+  hash. The page loads `/api/posters/images/:id`, which only serves ids
+  from an answer, so the browser never contacts TMDB or TVmaze and the
+  page can't make the server fetch a URL of its choosing (as #46).
+- **The key** is typed into Settings (`PUT /api/posters/key`), checked with
+  TMDB's `/3/authentication`, and saved in `.posters/tmdb-key` with mode
+  `600`; `TMDB_KEY` is used when none is saved. An API Read Access Token
+  goes in a Bearer header, a v3 API key in the query. No answer holds it.
+  `postersOn` (default on) in `/api/settings` turns lookups off.
+- **Tested** against stand-ins for TMDB and TVmaze written from their docs
+  (`test/mocks/poster-databases.ts`): the cloud sandbox can reach neither,
+  so step 6.9a checks the real ones on the owner's Mac.
+
 ### Network exposure
 
 The server binds to `0.0.0.0`, so anyone on the LAN can add torrents and
@@ -1355,7 +1403,10 @@ release's sha256); the sites ticked in Settings, which Prowlarr asks; and
 archive.org for the Internet Archive. A result is added by an id the server
 issued, so the page can't make the server fetch a URL of its choosing (#46);
 an Internet Archive `.torrent` is fetched only from `*.archive.org` over
-https. Like the rest of the API, search has no authentication (#12): anyone
+https. Posters (step 6.9, #50) send the cleaned film or show names from the
+results, and their years, to TVmaze, and to TMDB once it has a key; the
+server fetches the images itself from those two databases' image hosts
+only, and the TMDB key stays in `DOWNLOAD_DIR/.posters`. Like the rest of the API, search has no authentication (#12): anyone
 on the LAN can search, add results, tick sites and remove Prowlarr.
 
 `/api/torrents` and `/api/settings` have no authentication (Decision #12),
@@ -1442,3 +1493,4 @@ design stays next to the code.
 | 47 | Prowlarr updating itself under stream | Decided | The 6.0 trial showed Prowlarr's updater stops every process named Prowlarr and restarts the new one detached from its parent. It is turned off (`PROWLARR__UPDATE__MECHANISM=External`, `PROWLARR__UPDATE__AUTOMATICALLY=False`); stream checks for a newer release when it starts, at most weekly, and swaps it in while Prowlarr is stopped |
 | 48 | Public indexers behind Cloudflare | Decided | In the 6.0 trial 48 of Prowlarr's 85 public indexers answered and 21 were stopped by Cloudflare. M7 uses the ones that answer without a login or solver and lists the rest as not supported; no FlareSolverr for now |
 | 49 | Search can't be tested end to end in the cloud | Decided | The sandbox's proxy refuses Prowlarr's release downloads and every indexer, as with real peers (#9). Step 6.0, a trial on the owner's Mac, ran first (28 Dec 26) and recorded real Prowlarr responses for the unit tests; 6.6 checks the whole flow on the Mac, phone and Fire Stick |
+| 50 | Where search result posters and clean titles come from | Decided | TMDB for films and shows once the owner has given stream a free key (non-commercial use, with the credit "This product uses the TMDB API but is not endorsed or certified by TMDB." in Help and Settings), TVmaze for shows without a key (no key, CC BY-SA); films without a key are grouped with no poster. Only the cleaned title and year are sent, never the release name; answers and images are kept in `DOWNLOAD_DIR/.posters` and the images are served by stream. The key is typed into Settings or set with `TMDB_KEY`, checked with TMDB, and never sent to the page. Posters are on by default (the owner agreed to titles going to a film database, 29 Dec 26). Rejected: unofficial IMDb scrapers and other no-key film databases with no posters, a key shipped with stream. See [Posters for search results](#posters-for-search-results-step-69) |

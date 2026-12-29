@@ -66,6 +66,8 @@
   --width-file-path: 16rem;
   /* Step 6.3: a box for a season or episode number */
   --width-number: 6rem;
+  /* Step 6.9: a search group's poster, 2:3 like a film poster */
+  --width-poster: 4.5rem;
   /* The player's video never takes more than this share of the window's height */
   --height-video: 75vh;
 

@@ -26,7 +26,8 @@ export const HELP_SECTIONS: Section[] = [
     items: [
       'Search, in the header, looks on the torrent sites ticked in Settings and in the Internet Archive at once, and lists what they find together.',
       'Type a film or show and pick Any, Film or TV. For TV you can add a season and an episode.',
-      'The best seeded come first, each with its size, seeds, age and the site it came from. Press … for more, such as why a Roku may not play it. A greyed result has no seeders, so it probably won’t download.',
+      'Results are grouped by film or show, with its poster and name. Underneath are its versions, best seeded first, each with its full name, size, seeds, age and the site it came from. Press … for more, such as why a Roku may not play it. A greyed version has no seeders, so it probably won’t download.',
+      'Shows get posters from TVmaze. Films need a free TMDB key, saved under Posters in Settings; until then they show their first letter.',
       'Add starts it and takes you back to the list. One you already have says “In your list”.',
       'Internet Archive results say “Web seeded”: they download from the Archive’s own servers, so they need no seeders.',
       'If Search says it is off, press Settings to turn it on.',
@@ -87,6 +88,7 @@ export const HELP_SECTIONS: Section[] = [
     items: [
       'Settings, in the header, starts with Search: turn on “Search torrent sites” and stream downloads Prowlarr, the program that searches them (about 100 MB, once, about a minute). Then press Choose sites and tick the sites to search; each is tested as you tick it, and one behind Cloudflare says “Not supported”. Settings lists the ones you ticked.',
       'The Internet Archive has its own switch there and works without Prowlarr. Remove Prowlarr turns search off and deletes it and the sites you ticked.',
+      'Posters, under Search, turns the search posters on or off and takes your TMDB key for film posters. To find a poster, stream sends the film or show’s name and year to TVmaze or TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
       'Settings also has the TV address, the switch for VLC’s Local network, and a disk limit. At the limit, downloads pause until you free space or raise it.',
       'Leftover files that no torrent owns are listed there too, each with a Delete button.',
     ],

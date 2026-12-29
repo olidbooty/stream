@@ -3,7 +3,7 @@ import { useUniqueId } from './dom.js';
 
 // The input's own attributes that the page uses.
 interface InputProps {
-  type: 'text' | 'file' | 'search';
+  type: 'text' | 'file' | 'search' | 'password';
   name: string;
   placeholder?: string;
   autocomplete?: string;

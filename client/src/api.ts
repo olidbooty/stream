@@ -2,6 +2,11 @@ import type { FilePieces } from '../../server/file-pieces.js';
 import type { IndexerRow, IndexersInfo } from '../../server/indexers.js';
 import type { LeftoversInfo } from '../../server/leftovers.js';
 import type { MediaFolderInfo } from '../../server/media-folder.js';
+import type {
+  PosterAnswer,
+  PosterQuery,
+  PostersStatus,
+} from '../../server/posters.js';
 import type { SearchQuery } from '../../server/prowlarr.js';
 import type { ProwlarrStatus } from '../../server/prowlarr-runner.js';
 import type { SearchAnswer } from '../../server/search.js';
@@ -63,6 +68,19 @@ export interface Api {
   // Ticking waits for Prowlarr's test of the site, up to about 2 minutes.
   setIndexer(name: string, on: boolean): Promise<IndexerRow>;
   checkIndexers(): Promise<IndexersInfo>;
+  // Step 6.9: a film's or show's poster for the Search page, and the TMDB
+  // key in Settings, which can be saved or removed but never read back.
+  getPoster(query: PosterQuery): Promise<PosterAnswer>;
+  getPosters(): Promise<PostersStatus>;
+  savePosterKey(key: string): Promise<PostersStatus>;
+  removePosterKey(): Promise<PostersStatus>;
+}
+
+// GET /api/search/poster's query string.
+export function posterParams({ kind, title, year }: PosterQuery): string {
+  const params = new URLSearchParams({ kind, title });
+  if (year !== null) params.set('year', String(year));
+  return params.toString();
 }
 
 // GET /api/search's query string; season and episode only go with TV.
@@ -127,6 +145,7 @@ export function createApi(
   mediaUrl = '/api/media',
   searchUrl = '/api/search',
   prowlarrUrl = '/api/prowlarr',
+  postersUrl = '/api/posters',
 ): Api {
   async function request(path: string, init?: RequestInit): Promise<Response> {
     return send(`${base}${path}`, init);
@@ -244,6 +263,23 @@ export function createApi(
       return (
         await send(`${prowlarrUrl}/indexers/check`, { method: 'POST' })
       ).json();
+    },
+    async getPoster(query) {
+      return (await send(`${searchUrl}/poster?${posterParams(query)}`)).json();
+    },
+    async getPosters() {
+      return (await send(postersUrl)).json();
+    },
+    async savePosterKey(key) {
+      const res = await send(`${postersUrl}/key`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+      return res.json();
+    },
+    async removePosterKey() {
+      return (await send(`${postersUrl}/key`, { method: 'DELETE' })).json();
     },
   };
 }

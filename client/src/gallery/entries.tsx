@@ -2,6 +2,7 @@ import type { ComponentChild } from 'preact';
 import type { IndexerRow, IndexersInfo } from '../../../server/indexers.js';
 import type { LeftoversInfo } from '../../../server/leftovers.js';
 import type { MediaVideo } from '../../../server/media-folder.js';
+import type { PosterAnswer, PostersStatus } from '../../../server/posters.js';
 import type { ProwlarrStatus } from '../../../server/prowlarr-runner.js';
 import type { SettingsInfo } from '../../../server/settings-api.js';
 import type { TorrentSummary } from '../../../server/torrents-api.js';
@@ -19,6 +20,7 @@ import {
   pictureMissingProblem,
 } from '../media-error.js';
 import { mediaList } from '../media-list.js';
+import { posterSettings } from '../poster-settings.js';
 import {
   SAMPLE_NOW,
   sampleDetail,
@@ -26,13 +28,16 @@ import {
   sampleResult,
   sampleSummary,
   sampleTrack,
+  sampleWork,
 } from '../sample-data.js';
+import { groupResults, VERSIONS_SHOWN } from '../search-groups.js';
 import {
   type SearchForm,
   SearchPage,
   type SearchStatus,
 } from '../search-page.js';
 import { searchSettings } from '../search-settings.js';
+import type { Result } from '../search-text.js';
 import { settingsPanel } from '../settings-panel.js';
 import { torrentForm } from '../torrent-form.js';
 import { torrentList } from '../torrent-list.js';
@@ -49,6 +54,7 @@ import {
 } from '../ui/player-controls.js';
 import { PlayerMenu } from '../ui/player-menu.js';
 import { ProgressBar } from '../ui/progress-bar.js';
+import { SearchGroup } from '../ui/search-group.js';
 import {
   SearchResultTile,
   type SearchResultTileProps,
@@ -389,6 +395,7 @@ function tv(
         dlnaOn,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
         diskUsed: 0,
         diskLimitReached: false,
         ...changes,
@@ -421,10 +428,14 @@ function resultTile(props: Partial<SearchResultTileProps> = {}) {
   );
 }
 
+const FILM = sampleWork('film', 'Made Up Film', 2026);
+const SHOW = sampleWork('show', 'Made Up Show', null, 2);
+
 const SEARCH_RESULTS = [
-  sampleResult(),
+  sampleResult({ work: FILM }),
   sampleResult({
     id: 'r2',
+    work: FILM,
     title: 'Made.Up.Film.2026.2160p.UHD.BluRay.x265.10bit.DTS-HD.MA.5.1-GRP',
     size: 18_700_000_000,
     seeders: 48,
@@ -436,6 +447,7 @@ const SEARCH_RESULTS = [
   }),
   sampleResult({
     id: 'r3',
+    work: FILM,
     title: 'Made Up Film (2026)',
     size: 1_100_000_000,
     seeders: null,
@@ -448,6 +460,7 @@ const SEARCH_RESULTS = [
   }),
   sampleResult({
     id: 'r4',
+    work: FILM,
     title: 'Made.Up.Film.2026.720p.HDTV.x264-OLD',
     size: 900_000_000,
     seeders: 3,
@@ -458,6 +471,7 @@ const SEARCH_RESULTS = [
   }),
   sampleResult({
     id: 'r5',
+    work: FILM,
     title: 'Made.Up.Film.2026.CAM',
     size: 700_000_000,
     seeders: 0,
@@ -467,10 +481,114 @@ const SEARCH_RESULTS = [
   }),
 ];
 
+// Step 6.9: a season of a show and a lone result the name can't place.
+const SHOW_RESULTS = [
+  sampleResult({
+    id: 's1',
+    title: 'Made.Up.Show.S02.1080p.WEB-DL.x264-GRP',
+    size: 14_200_000_000,
+    seeders: 87,
+    infoHash: 'e'.repeat(40),
+    work: SHOW,
+  }),
+  sampleResult({
+    id: 's2',
+    title: 'Made.Up.Show.S02E05.720p.HDTV.x264-GRP',
+    size: 600_000_000,
+    seeders: 21,
+    infoHash: 'f'.repeat(40),
+    work: { ...SHOW, episode: 5 },
+  }),
+  sampleResult({
+    id: 'o1',
+    title: 'made-up-show-extras-pack',
+    size: 2_000_000_000,
+    seeders: 4,
+    infoHash: '1'.repeat(40),
+    work: null,
+  }),
+];
+
+// A made-up poster, drawn here, so the gallery needs no network.
+function posterImage(top: string, bottom: string, words: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="342" height="513" viewBox="0 0 342 513"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="342" height="513" fill="url(#g)"/><circle cx="171" cy="200" r="90" fill="#ffffff" fill-opacity="0.18"/><text x="171" y="430" fill="#ffffff" font-family="sans-serif" font-size="38" font-weight="700" text-anchor="middle">${words}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const FILM_POSTER: PosterAnswer = {
+  poster: {
+    title: 'Made Up Film',
+    year: 2026,
+    image: posterImage('#2f5bd3', '#14161a', 'MADE UP FILM'),
+    from: 'TMDB',
+  },
+  reason: null,
+  off: false,
+};
+const SHOW_POSTER: PosterAnswer = {
+  poster: {
+    title: 'Made Up Show',
+    year: 2024,
+    image: posterImage('#137333', '#14161a', 'MADE UP SHOW'),
+    from: 'TVmaze',
+  },
+  reason: null,
+  off: false,
+};
+const NO_KEY: PosterAnswer = {
+  poster: null,
+  reason: 'Film posters need a TMDB key in Settings',
+  off: false,
+};
+const POSTERS_OFF: PosterAnswer = {
+  poster: null,
+  reason: 'Posters are off',
+  off: true,
+};
+
+// One group on its own, as on the page.
+function group(
+  results: readonly Result[],
+  poster: PosterAnswer | null,
+  open = false,
+) {
+  const [item] = groupResults(results);
+  if (item?.type !== 'group') throw new Error('not a group');
+  const versions = open ? item.results : item.results.slice(0, VERSIONS_SHOWN);
+  return (
+    <ul class="search__results">
+      <SearchGroup
+        work={item.work}
+        results={item.results}
+        poster={poster}
+        showPoster={!poster?.off}
+        hidden={item.results.length - versions.length}
+        open={open}
+        onToggle={() => {}}
+      >
+        {versions.map((result) => (
+          <SearchResultTile
+            key={result.id}
+            result={result}
+            added={result.added}
+            expanded={false}
+            adding={false}
+            error={null}
+            now={SAMPLE_NOW}
+            onToggle={() => {}}
+            onAdd={() => {}}
+          />
+        ))}
+      </SearchGroup>
+    </ul>
+  );
+}
+
 // The whole search page in one state. Its Search button does nothing here.
 function searchPageIn(
   status: SearchStatus,
   form: Partial<SearchForm> = { query: 'made up film' },
+  posters: ReadonlyMap<string, PosterAnswer> = new Map(),
 ) {
   return (
     <section class="search" aria-labelledby="search-heading">
@@ -478,12 +596,13 @@ function searchPageIn(
         api={{
           search: async () => ({ results: [], errors: [] }),
           addSearchResult: async () => sampleSummary(),
+          getPoster: async () => NO_KEY,
         }}
         inList={new Set()}
         now={() => SAMPLE_NOW}
         onAdded={() => {}}
         shown={false}
-        initial={{ form, status }}
+        initial={{ form, status, posters }}
       />
     </section>
   );
@@ -599,6 +718,28 @@ function searchSetup(
   });
   return panel.element;
 }
+
+// Step 6.9: posters on or off and the TMDB key, on the settings page.
+function posterSetup(status: PostersStatus): HTMLElement {
+  const never = () => new Promise<never>(() => {});
+  const panel = posterSettings({
+    api: {
+      getPosters: never,
+      savePosterKey: never,
+      removePosterKey: never,
+      saveSettings: never,
+    },
+  });
+  panel.show(status);
+  return panel.element;
+}
+
+const POSTERS_STATUS: PostersStatus = {
+  on: true,
+  key: null,
+  credit:
+    'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+};
 
 export const entries: GalleryEntry[] = [
   ...(['primary', 'secondary', 'danger'] as const).map((variant) => ({
@@ -1152,6 +1293,7 @@ export const entries: GalleryEntry[] = [
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
         diskUsed: 12.4 * GB,
         diskLimitReached: false,
       }),
@@ -1166,6 +1308,7 @@ export const entries: GalleryEntry[] = [
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
         diskUsed: 12.4 * GB,
         diskLimitReached: false,
       }),
@@ -1180,6 +1323,7 @@ export const entries: GalleryEntry[] = [
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
         diskUsed: 50.2 * GB,
         diskLimitReached: true,
       }),
@@ -1195,6 +1339,7 @@ export const entries: GalleryEntry[] = [
           dlnaOn: true,
           searchOn: false,
           archiveOn: true,
+          postersOn: true,
           diskUsed: 12.4 * GB,
           diskLimitReached: false,
         },
@@ -1217,6 +1362,7 @@ export const entries: GalleryEntry[] = [
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
         diskUsed: 12.4 * GB,
         diskLimitReached: false,
       });
@@ -1232,6 +1378,21 @@ export const entries: GalleryEntry[] = [
     },
   },
   // Step 6.4: search in Settings.
+  {
+    component: 'Poster settings',
+    state: 'no TMDB key',
+    render: () => posterSetup(POSTERS_STATUS),
+  },
+  {
+    component: 'Poster settings',
+    state: 'key saved',
+    render: () => posterSetup({ ...POSTERS_STATUS, key: 'saved' }),
+  },
+  {
+    component: 'Poster settings',
+    state: 'off',
+    render: () => posterSetup({ ...POSTERS_STATUS, on: false }),
+  },
   {
     component: 'Search settings',
     state: 'off',
@@ -1328,6 +1489,32 @@ export const entries: GalleryEntry[] = [
         error: 'This search result has expired. Search again',
       }),
   },
+  // Step 6.9: a film or show with its versions underneath.
+  {
+    component: 'Search group',
+    state: 'film with a poster',
+    render: () => group(SEARCH_RESULTS, FILM_POSTER),
+  },
+  {
+    component: 'Search group',
+    state: 'every version shown',
+    render: () => group(SEARCH_RESULTS, FILM_POSTER, true),
+  },
+  {
+    component: 'Search group',
+    state: 'show, poster on its way',
+    render: () => group(SHOW_RESULTS.slice(0, 2), null),
+  },
+  {
+    component: 'Search group',
+    state: 'film, no TMDB key',
+    render: () => group(SEARCH_RESULTS.slice(0, 2), NO_KEY),
+  },
+  {
+    component: 'Search group',
+    state: 'posters off',
+    render: () => group(SHOW_RESULTS.slice(0, 2), POSTERS_OFF),
+  },
   {
     component: 'Search page',
     state: 'empty',
@@ -1351,14 +1538,38 @@ export const entries: GalleryEntry[] = [
     component: 'Search page',
     state: 'results, one source failed',
     render: () =>
-      searchPageIn({
-        phase: 'done',
-        query: 'made up film',
-        answer: {
-          results: SEARCH_RESULTS,
-          errors: [{ source: 'Prowlarr', error: 'took too long to answer' }],
+      searchPageIn(
+        {
+          phase: 'done',
+          query: 'made up film',
+          answer: {
+            results: SEARCH_RESULTS,
+            errors: [{ source: 'Prowlarr', error: 'took too long to answer' }],
+          },
         },
-      }),
+        undefined,
+        new Map([[FILM.key, FILM_POSTER]]),
+      ),
+  },
+  {
+    component: 'Search page',
+    state: 'a film, a show and a lone result',
+    render: () =>
+      searchPageIn(
+        {
+          phase: 'done',
+          query: 'made up',
+          answer: {
+            results: [...SEARCH_RESULTS, ...SHOW_RESULTS],
+            errors: [],
+          },
+        },
+        { query: 'made up' },
+        new Map([
+          [FILM.key, FILM_POSTER],
+          [SHOW.key, SHOW_POSTER],
+        ]),
+      ),
   },
   {
     component: 'Search page',

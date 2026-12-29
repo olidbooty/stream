@@ -321,7 +321,7 @@ on) are how `main.tsx` and the tests drive it:
 | `pieces-map.ts` | Step 3.9, as pure functions: the seek bar's downloaded and buffered spans, the gradient that draws them and the text screen readers get. See [Player controls](#player-controls) |
 | `tv-playlist.tsx` | The **Watch on TV** section of the settings page (step 3.11): asks `GET /api/tv` for the playlist's address and, from 3.12, the DLNA server's name to look for in VLC's Local network; shows the address with a Copy button where the page has a clipboard, and hides itself when the server can't answer. See [Watching on a TV](#watching-on-a-tv) |
 | `settings-panel.tsx` | The **Disk space** section of the settings page (Decision #36): usage, the disk limit form and the leftover files with their Delete buttons (#38). Also `diskFullMessage()`, the warning banner the list shows while a torrent is `diskFull`, since the usage itself is only on the settings page. See [Disk limit and settings](#disk-limit-and-settings) |
-| `search-settings.tsx` | Step 6.4: the **Search** section, first on the settings page: the search and Internet Archive switches, Prowlarr's download and start (polled every 2 s), the sites to tick with a filter box, and Remove Prowlarr. See [Search in Settings](#search-in-settings-step-64) |
+| `search-settings.tsx` | Step 6.4: the **Search** section, first on the settings page: the search and Internet Archive switches, Prowlarr's download and start (polled every 2 s), the ticked sites with a Choose sites dialog of every site and a filter box (step 6.8), and Remove Prowlarr. See [Search in Settings](#search-in-settings-step-64) |
 | `search-page.tsx` | Step 6.3: the search page at `#search`, opened from the Search link in the header. One box, Any/Film/TV, and season and episode boxes for TV; results as compact `SearchResultTile`s (`search-text.ts` writes their words), 30 at a time; Add sends the result's id and goes back to the list. See [Searching for torrents](#searching-for-torrents) |
 | `player-route.ts` | The page's addresses: the player at `#play/<infoHash>/<index>`, the settings page at `#settings` and, from 6.3, the search page at `#search`, opened from the Settings and Search links in the header. `main.tsx` shows the list, the player, the settings page or the search page on `hashchange`, so Back closes the player or the settings and a link opens either on another device. The TV address and the disk space are on their own page because each is set once and rarely changed, which keeps the list page to adding and watching torrents |
 | `player.tsx` | `createPlayer()`: fetches the torrent, starts the video's background download if it isn't selected (Decision #18), and shows `VideoPlayer` with the stream URL and a `<track>` per matched subtitle. Maps media events to a status line: Loading, Buffering, "Waiting for data from peers" after 5 s of `waiting` or on `stalled` while waiting, and, from 4.2a, a message per `MediaError` code naming the file and its container (`media-error.ts`): not supported, can't decode, or cut off with a Retry that reloads the stream and seeks back. A video whose metadata loads with `videoWidth` 0 gets a sound-only warning. Errors and the warning use the status banner's look and stay up through later `playing` events until the next load. Closing removes the `src` and calls `load()`, which aborts the range request so the server stops prioritising its pieces. The stats line follows the page's one event stream (Decision #21) and, from 3.5, adds the seconds buffered ahead; a separate warning line says when the download is slower than the video ([Buffer health](#buffer-health)) |
@@ -1297,6 +1297,15 @@ page sends people there while search is off (`client/src/search-settings.tsx`).
   `.prowlarr/indexer-checks.json`, so a site found behind Cloudflare is
   shown as not supported after a restart too (#48). "Test ticked sites
   again" uses `/api/v1/indexer/testall`.
+- **Choose sites (step 6.8).** Settings lists only the ticked sites, as
+  about 85 made the page too long. **Choose sites** opens every site, with
+  the filter box, in a native modal `<dialog>`: a pop-up on a computer and
+  the whole screen on a touch screen (`pointer: coarse`, as for the
+  player's volume, since a media query can't read the width tokens). A tick there is saved and tested at
+  once, as in Settings, and **Done**, Escape or the backdrop closes it. The
+  dialog is only on the page while open; it closes when the settings page
+  is hidden (a modal left open there would leave the page inert) or when
+  Prowlarr stops.
 - **API.** `GET /api/prowlarr/indexers`, `PUT /api/prowlarr/indexers/:name`
   with `{"on": true|false}` (waits up to 110 s, as Prowlarr gives a site
   100 s), `POST /api/prowlarr/indexers/check`, and `DELETE /api/prowlarr`,

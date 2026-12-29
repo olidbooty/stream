@@ -433,8 +433,11 @@ only be checked with the real client and real devices. Check them by hand:
     server: under Settings, turn on **Search torrent sites**. It should show
     the download, then "Prowlarr is running" within about a minute, with no
     macOS prompt, and the terminal `Prowlarr <version> running for search
-    on http://127.0.0.1:<port>`. Tick two or three sites: each should say
-    it answered, or why not. Then, from a phone, search for an
+    on http://127.0.0.1:<port>`. Press **Choose sites** and tick two or
+    three sites: each should say it answered, or why not, and after
+    **Done** Settings lists just those. On a phone, Choose sites should
+    fill the screen, and the list should scroll under **Done**. Then, from
+    a phone, search for an
     open-licensed film on the Search page, check the tiles at that width,
     add one, and play it in the page and in VLC on the TV. Search for a
     film on the Internet Archive (for example *Night of the Living Dead*),

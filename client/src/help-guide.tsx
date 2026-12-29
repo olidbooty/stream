@@ -86,7 +86,7 @@ export const HELP_SECTIONS: Section[] = [
   {
     heading: 'Settings',
     items: [
-      'Settings, in the header, starts with Search: turn on “Search torrent sites” and stream downloads Prowlarr, the program that searches them (about 100 MB, once, about a minute). Then tick the sites to search; each is tested as you tick it, and one behind Cloudflare says “Not supported”.',
+      'Settings, in the header, starts with Search: turn on “Search torrent sites” and stream downloads Prowlarr, the program that searches them (about 100 MB, once, about a minute). Then press Choose sites and tick the sites to search; each is tested as you tick it, and one behind Cloudflare says “Not supported”. Settings lists the ones you ticked.',
       'The Internet Archive has its own switch there and works without Prowlarr. Remove Prowlarr turns search off and deletes it and the sites you ticked.',
       'Posters, under Search, turns the search posters on or off and takes your TMDB key for film posters. To find a poster, stream sends the film or show’s name and year to TVmaze or TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
       'Settings also has the TV address, the switch for VLC’s Local network, and a disk limit. At the limit, downloads pause until you free space or raise it.',

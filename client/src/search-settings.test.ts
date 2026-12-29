@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IndexerRow, IndexersInfo } from '../../server/indexers.js';
 import type { ProwlarrStatus } from '../../server/prowlarr-runner.js';
 import type { SettingsInfo } from '../../server/settings-api.js';
@@ -12,6 +12,17 @@ import {
   searchSettings,
   settling,
 } from './search-settings.js';
+
+// jsdom has no showModal() or close(); stand in for the browser's.
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+});
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -103,10 +114,24 @@ function setUp({
   document.body.append(panel.element);
   const input = (name: string) =>
     panel.element.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+  const button = (label: string) =>
+    [...panel.element.querySelectorAll('button')].find(
+      (item) => item.textContent === label,
+    ) as HTMLButtonElement;
+  // The names of the sites listed, in the Choose sites dialog when it is
+  // open, otherwise the ticked ones in Settings.
+  const sites = () =>
+    [
+      ...(
+        panel.element.querySelector('.site-picker') ?? panel.element
+      ).querySelectorAll('.search-settings__site'),
+    ].map((item) => item.textContent);
   return {
     panel,
     api,
     input,
+    button,
+    sites,
     timers,
     setStatus: (next: ProwlarrStatus) => {
       status = next;
@@ -187,7 +212,7 @@ describe('searchSettings', () => {
   });
 
   it('turns search on, follows the download and lists the sites once running', async () => {
-    const { panel, input, api, timers, setStatus } = setUp();
+    const { panel, input, api, timers, setStatus, sites } = setUp();
     await panel.load();
     setStatus({
       ...OFF,
@@ -205,20 +230,13 @@ describe('searchSettings', () => {
     await flush();
     await flush();
     expect(panel.element.textContent).toContain('Prowlarr 3.2.1 is running.');
-    const sites = [
-      ...panel.element.querySelectorAll('.search-settings__site'),
-    ].map((item) => item.textContent);
-    expect(sites).toEqual([
-      'TorrentsCSV en-US',
-      'Knaben en-US',
-      'RuTracker.RU ru-RU',
-    ]);
+    expect(sites()).toEqual(['TorrentsCSV en-US']);
     expect(panel.element.textContent).toContain('1 ticked.');
     expect(timers).toHaveLength(0);
   });
 
   it('says why the sites couldn’t be listed and asks again until they are (step 6.6)', async () => {
-    const { panel, api, timers } = setUp({
+    const { panel, api, timers, sites } = setUp({
       settings: { ...SETTINGS, searchOn: true },
       prowlarr: RUNNING,
     });
@@ -243,19 +261,58 @@ describe('searchSettings', () => {
     await flush();
     await flush();
     expect(alert?.hidden).toBe(true);
-    expect(
-      panel.element.querySelectorAll('.search-settings__site'),
-    ).toHaveLength(3);
+    expect(sites()).toEqual(['TorrentsCSV en-US']);
     expect(timers).toHaveLength(0);
     expect(SITES_RETRY_MS).toBe(10_000);
   });
 
-  it('ticks a site and shows what Prowlarr found', async () => {
-    const { panel, input, api } = setUp({
+  it('lists only the ticked sites, and every site under Choose sites (step 6.8)', async () => {
+    const { panel, input, button, sites } = setUp({
       settings: { ...SETTINGS, searchOn: true },
       prowlarr: RUNNING,
     });
     await panel.load();
+    expect(sites()).toEqual(['TorrentsCSV en-US']);
+    expect(panel.element.querySelector('.site-picker')).toBeNull();
+
+    button('Choose sites').click();
+    const dialog = panel.element.querySelector(
+      '.site-picker',
+    ) as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    expect(document.activeElement).toBe(button('Done'));
+    expect(sites()).toEqual([
+      'TorrentsCSV en-US',
+      'Knaben en-US',
+      'RuTracker.RU ru-RU',
+    ]);
+    expect(dialog.textContent).toContain('1 ticked');
+
+    // Done, Escape (close without Done) and the backdrop all close it.
+    button('Done').click();
+    expect(panel.element.querySelector('.site-picker')).toBeNull();
+    button('Choose sites').click();
+    (panel.element.querySelector('.site-picker') as HTMLDialogElement).close();
+    expect(panel.element.querySelector('.site-picker')).toBeNull();
+    button('Choose sites').click();
+    (panel.element.querySelector('.site-picker') as HTMLElement).click();
+    expect(panel.element.querySelector('.site-picker')).toBeNull();
+
+    // A ticked site can be unticked from Settings itself.
+    input('indexer-torrentscsv').click();
+    await flush();
+    expect(sites()).toEqual([]);
+    expect(panel.element.textContent).toContain('None ticked yet');
+    expect(button('Test ticked sites again')).toBeUndefined();
+  });
+
+  it('ticks a site and shows what Prowlarr found', async () => {
+    const { panel, input, api, button, sites } = setUp({
+      settings: { ...SETTINGS, searchOn: true },
+      prowlarr: RUNNING,
+    });
+    await panel.load();
+    button('Choose sites').click();
     api.setIndexer.mockResolvedValueOnce(
       row({
         supported: false,
@@ -270,23 +327,51 @@ describe('searchSettings', () => {
     expect(panel.element.textContent).toContain(
       'Not supported: the site is behind Cloudflare',
     );
+
+    input('indexer-rutracker-ru').click();
+    await flush();
+    button('Done').click();
+    expect(sites()).toEqual(['TorrentsCSV en-US', 'RuTracker.RU ru-RU']);
+    expect(panel.element.textContent).toContain('2 ticked.');
   });
 
-  it('filters the sites as you type', async () => {
-    const { panel, input } = setUp({
+  it('filters the sites as you type, afresh each time the list opens', async () => {
+    const { panel, input, button, sites } = setUp({
       settings: { ...SETTINGS, searchOn: true },
       prowlarr: RUNNING,
     });
     await panel.load();
+    expect(input('indexerFilter')).toBeNull();
+    button('Choose sites').click();
     const filter = input('indexerFilter');
     filter.value = 'rutr';
     filter.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(
-      panel.element.querySelectorAll('.search-settings__site'),
-    ).toHaveLength(1);
+    expect(sites()).toEqual(['RuTracker.RU ru-RU']);
     filter.value = 'zzz';
     filter.dispatchEvent(new Event('input', { bubbles: true }));
     expect(panel.element.textContent).toContain('No site matches.');
+    button('Done').click();
+    button('Choose sites').click();
+    expect(input('indexerFilter').value).toBe('');
+    expect(sites()).toHaveLength(3);
+  });
+
+  it('closes the list when the page is hidden or Prowlarr stops', async () => {
+    const { panel, button, setStatus, timers } = setUp({
+      settings: { ...SETTINGS, searchOn: true },
+      prowlarr: RUNNING,
+    });
+    await panel.load();
+    button('Choose sites').click();
+    panel.setShown(false);
+    expect(panel.element.querySelector('.site-picker')).toBeNull();
+
+    panel.setShown(true);
+    button('Choose sites').click();
+    setStatus({ ...RUNNING, state: 'starting' });
+    await panel.load();
+    expect(panel.element.querySelector('.site-picker')).toBeNull();
+    expect(timers.length).toBeGreaterThan(0);
   });
 
   it('turns the Internet Archive off, and puts the switch back if saving fails', async () => {

@@ -55,6 +55,22 @@ describe('gallery entries', () => {
     ]);
   });
 
+  it('opens Choose sites from the ticked sites (step 6.8)', () => {
+    const entry = entries.find(
+      (e) => e.component === 'Search settings' && e.state === 'ticked sites',
+    )!;
+    const frame = renderEntry(entry);
+    document.body.append(frame);
+    expect(frame.querySelectorAll('.search-settings__site')).toHaveLength(2);
+    const choose = [...frame.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Choose sites',
+    )!;
+    choose.click();
+    const dialog = frame.querySelector('.site-picker') as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelectorAll('.search-settings__site')).toHaveLength(6);
+  });
+
   it('opens the confirm dialog from its button', () => {
     const entry = entries.find((e) => e.component === 'Confirm dialog')!;
     const frame = renderEntry(entry);

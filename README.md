@@ -210,11 +210,14 @@ top of the Settings page:
   and runs it out of sight on `127.0.0.1`. Settings shows the download and
   then "Prowlarr is running", about a minute in all. You never open
   Prowlarr yourself: stream starts and stops it with the server, restarts
-  it if it crashes, and updates it at most once a week. Then tick sites
-  under **Sites to search** (**Find a site** filters the list). Only
-  public sites that need no login are offered. Prowlarr tests a site as it
-  is ticked and Settings shows its answer; a site behind Cloudflare is
-  greyed as not supported. **Test ticked sites again** re-tests them all.
+  it if it crashes, and updates it at most once a week. Then press
+  **Choose sites** under **Sites to search** and tick sites in the list it
+  opens (the whole screen on a phone, a pop-up on a computer; **Find a
+  site** filters it, **Done** closes it). Only public sites that need no
+  login are offered. Prowlarr tests a site as it is ticked and shows its
+  answer; a site behind Cloudflare is greyed as not supported. Settings
+  itself lists only the ticked sites, which can be unticked there too, and
+  **Test ticked sites again** re-tests them all.
   Until a site is ticked, only the Internet Archive is searched.
 - **The Internet Archive.** **Search the Internet Archive** (on by
   default) searches archive.org for old films and TV that are free to
@@ -496,7 +499,7 @@ client/src/tv-playlist.tsx  Watch on TV on the settings page: the DLNA server's 
 client/src/settings-panel.tsx Settings: the disk limit, usage and leftover files
 client/src/search-page.tsx  the Search page (#search) and its result tiles
 client/src/search-text.ts   the words on a search result's tile
-client/src/search-settings.tsx Settings: search and the Internet Archive on/off, sites to tick, Remove Prowlarr
+client/src/search-settings.tsx Settings: search and the Internet Archive on/off, ticked sites + Choose sites, Remove Prowlarr
 client/src/help-guide.tsx the Help button and its how-to guide
 client/src/ui/            design system components in Preact (Decision #27)
 client/src/styles/        design tokens and component styles

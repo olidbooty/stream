@@ -1,11 +1,12 @@
 import { render } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { IndexerRow, IndexersInfo } from '../../server/indexers.js';
 import type { ProwlarrStatus } from '../../server/prowlarr-runner.js';
 import type { SettingsInfo } from '../../server/settings-api.js';
 import type { Api } from './api.js';
 import { formatBytes } from './format.js';
 import { Button } from './ui/button.js';
-import { el } from './ui/dom.js';
+import { el, useUniqueId } from './ui/dom.js';
 import { Field } from './ui/field.js';
 
 // While Prowlarr downloads or starts, its state is asked for this often.
@@ -124,6 +125,8 @@ interface State {
   sitesError: string;
   // Why the sites couldn't be listed; shown outside the hidden list.
   listError: string;
+  // The Choose sites dialog is open (step 6.8).
+  picking: boolean;
 }
 
 interface ViewProps extends State {
@@ -131,6 +134,7 @@ interface ViewProps extends State {
   onArchiveOn(on: boolean): void;
   onIndexer(row: IndexerRow, on: boolean): void;
   onFilter(text: string): void;
+  onPick(open: boolean): void;
   onCheck(): void;
   onRemove(): void;
 }
@@ -168,12 +172,90 @@ function IndexerItem({
   );
 }
 
+// Step 6.8: every site Prowlarr offers, in a dialog that fills a phone's
+// screen and is a pop-up on a computer, so Settings itself lists only the
+// ticked ones. A tick is saved and tested at once, as before; Done closes.
+function SitePicker(
+  props: ViewProps & { sites: readonly IndexerRow[]; ticked: number },
+) {
+  const titleId = useUniqueId('site-picker-title');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const done = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    dialog.current?.showModal();
+    // Done, not the filter box, so a phone's keyboard doesn't pop up.
+    done.current?.focus();
+  }, []);
+  const close = () => {
+    if (dialog.current?.open) dialog.current.close();
+  };
+  const shownSites = props.sites.filter((row) =>
+    matchesFilter(row, props.filter),
+  );
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: a click on the backdrop; Escape closes it from the keyboard.
+    <dialog
+      ref={dialog}
+      class="site-picker"
+      aria-labelledby={titleId}
+      // Escape closes the dialog without going through close().
+      onClose={() => props.onPick(false)}
+      // The content fills the dialog, so a click on the dialog itself is a
+      // click on the backdrop around it.
+      onClick={(event) => {
+        if (event.target === dialog.current) close();
+      }}
+    >
+      <div class="site-picker__content">
+        <div class="site-picker__header">
+          <h2 id={titleId}>
+            Choose sites{' '}
+            <span class="site-picker__count">{props.ticked} ticked</span>
+          </h2>
+          <Button ref={done} variant="primary" onClick={close}>
+            Done
+          </Button>
+        </div>
+        <p class="settings__usage">
+          Prowlarr tests a site when you tick it. Sites that need a login, or
+          are behind Cloudflare, can’t be used yet.
+        </p>
+        <Field
+          label="Find a site"
+          type="search"
+          name="indexerFilter"
+          autocomplete="off"
+          spellcheck={false}
+          placeholder="For example torrents"
+          value={props.filter}
+          onInput={(event) => props.onFilter(event.currentTarget.value)}
+        />
+        <p class="field__error" role="alert" hidden={!props.sitesError}>
+          {props.sitesError}
+        </p>
+        <ul class="search-settings__list">
+          {shownSites.map((row) => (
+            <IndexerItem
+              key={row.name}
+              row={row}
+              busy={props.busy.has(row.name)}
+              onChange={(on) => props.onIndexer(row, on)}
+            />
+          ))}
+        </ul>
+        <p class="settings__usage" hidden={shownSites.length > 0}>
+          No site matches.
+        </p>
+      </div>
+    </dialog>
+  );
+}
+
 function View(props: ViewProps) {
   const { prowlarr, indexers } = props;
   const status = prowlarrText(prowlarr, props.searchOn);
   const sites = indexers?.available ? indexers.indexers : [];
-  const ticked = sites.filter((row) => row.on).length;
-  const shownSites = sites.filter((row) => matchesFilter(row, props.filter));
+  const ticked = sites.filter((row) => row.on);
   return (
     <>
       <h2 id="search-settings-heading">Search</h2>
@@ -228,23 +310,12 @@ function View(props: ViewProps) {
       >
         <h3>Sites to search</h3>
         <p class="settings__usage">
-          {ticked === 0
-            ? 'None ticked yet, so only the Internet Archive is searched. Prowlarr tests a site when you tick it.'
-            : `${ticked} ticked. Prowlarr tests a site when you tick it.`}{' '}
-          Sites that need a login, or are behind Cloudflare, can’t be used yet.
+          {ticked.length === 0
+            ? 'None ticked yet, so only the Internet Archive is searched.'
+            : `${ticked.length} ticked.`}
         </p>
-        <Field
-          label="Find a site"
-          type="search"
-          name="indexerFilter"
-          autocomplete="off"
-          spellcheck={false}
-          placeholder="For example torrents"
-          value={props.filter}
-          onInput={(event) => props.onFilter(event.currentTarget.value)}
-        />
-        <ul class="search-settings__list">
-          {shownSites.map((row) => (
+        <ul class="search-settings__list" hidden={ticked.length === 0}>
+          {ticked.map((row) => (
             <IndexerItem
               key={row.name}
               row={row}
@@ -253,21 +324,27 @@ function View(props: ViewProps) {
             />
           ))}
         </ul>
-        <p class="settings__usage" hidden={shownSites.length > 0}>
-          No site matches.
-        </p>
         <div class="search-settings__actions">
           <Button
-            disabled={ticked === 0 || props.checking}
-            onClick={props.onCheck}
+            variant={ticked.length === 0 ? 'primary' : 'secondary'}
+            aria-haspopup="dialog"
+            onClick={() => props.onPick(true)}
           >
-            {props.checking ? 'Testing…' : 'Test ticked sites again'}
+            Choose sites
           </Button>
+          {ticked.length > 0 && (
+            <Button disabled={props.checking} onClick={props.onCheck}>
+              {props.checking ? 'Testing…' : 'Test ticked sites again'}
+            </Button>
+          )}
         </div>
         <p class="field__error" role="alert" hidden={!props.sitesError}>
           {props.sitesError}
         </p>
       </div>
+      {props.picking && props.searchOn && indexers?.available && (
+        <SitePicker {...props} sites={sites} ticked={ticked.length} />
+      )}
       <div
         class="settings search-settings__remove"
         hidden={prowlarr.version === null}
@@ -324,6 +401,7 @@ export function searchSettings({
     error: '',
     sitesError: '',
     listError: '',
+    picking: false,
   };
   let shown = true;
   let polling = false;
@@ -337,6 +415,10 @@ export function searchSettings({
         onArchiveOn={(on) => void saveSetting({ archiveOn: on })}
         onIndexer={(row, on) => void setIndexer(row, on)}
         onFilter={(filter) => set({ filter })}
+        // The filter starts empty each time the list opens.
+        onPick={(picking) =>
+          set(picking ? { picking, filter: '' } : { picking })
+        }
         onCheck={() => void checkAll()}
         onRemove={() => void remove()}
       />,
@@ -371,7 +453,7 @@ export function searchSettings({
       await loadIndexers();
     }
     if (prowlarr.state !== 'running' && state.indexers?.available) {
-      set({ indexers: null });
+      set({ indexers: null, picking: false });
     }
     poll();
   }
@@ -488,7 +570,7 @@ export function searchSettings({
     set({ removing: true, error: '' });
     try {
       const prowlarr = await api.removeProwlarr();
-      set({ prowlarr, searchOn: false, indexers: null });
+      set({ prowlarr, searchOn: false, indexers: null, picking: false });
     } catch (err) {
       set({
         error: `Couldn’t remove Prowlarr: ${errorMessage(err, 'something went wrong')}`,
@@ -504,6 +586,8 @@ export function searchSettings({
     load,
     setShown(value) {
       shown = value;
+      // A modal left open on a hidden page would leave the page inert.
+      if (!shown) state.picking = false;
       draw();
       if (shown) poll();
     },

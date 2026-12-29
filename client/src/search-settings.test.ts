@@ -23,6 +23,7 @@ const SETTINGS: SettingsInfo = {
   dlnaOn: true,
   searchOn: false,
   archiveOn: true,
+  postersOn: true,
   diskUsed: 0,
   diskLimitReached: false,
 };

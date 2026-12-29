@@ -2,15 +2,18 @@ import { lstat, readdir, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Router } from 'express';
 import type WebTorrent from 'webtorrent';
+import { POSTERS_DIR } from './posters.js';
 import { PROWLARR_DIR } from './prowlarr-runner.js';
 import { SAVED_TORRENTS_DIR } from './saved-torrents.js';
 import { SETTINGS_FILE } from './settings.js';
 
 // Ours, never listed: the saved torrents, the settings and the temporary
-// file a settings write goes through, and the Prowlarr stream runs (6.2).
+// file a settings write goes through, the Prowlarr stream runs (6.2) and
+// the posters kept for search (6.9).
 const OWN_ENTRIES = new Set([
   SAVED_TORRENTS_DIR,
   PROWLARR_DIR,
+  POSTERS_DIR,
   SETTINGS_FILE,
   `${SETTINGS_FILE}.tmp`,
 ]);

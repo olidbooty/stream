@@ -18,6 +18,7 @@ const UNDER: SettingsInfo = {
   dlnaOn: true,
   searchOn: false,
   archiveOn: true,
+  postersOn: true,
   diskUsed: 12 * GB,
   diskLimitReached: false,
 };
@@ -183,6 +184,7 @@ describe('settingsPanel', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     }));
     await panel.load();
     limitOn.checked = true;

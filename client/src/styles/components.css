@@ -651,6 +651,90 @@ h2 {
   opacity: var(--opacity-stale);
 }
 
+/* Step 6.9: a film or show from a search, its poster and clean title
+ * across the top, its versions (result tiles) underneath. */
+.search-group {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.search-group__head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.search-group__poster {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--width-poster);
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.search-group__poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.search-group__poster[data-loading="true"] {
+  opacity: var(--opacity-stale);
+}
+
+.search-group__title {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.search-group__title h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.search-group__facts {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.search-group__versions {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-group__versions .search-result {
+  background: var(--color-surface);
+}
+
+.search-group__more {
+  justify-self: start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* File list */
 .file-list {
   display: grid;

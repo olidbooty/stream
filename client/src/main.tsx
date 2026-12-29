@@ -13,6 +13,7 @@ import {
   SEARCH_HREF,
   SETTINGS_HREF,
 } from './player-route.js';
+import { posterSettings } from './poster-settings.js';
 import { searchPage } from './search-page.js';
 import { searchSettings } from './search-settings.js';
 import { diskFullMessage, settingsPanel } from './settings-panel.js';
@@ -74,6 +75,9 @@ const searchSetup = searchSettings({
     confirmDialog(document.body, { message, confirmLabel: 'Remove' }),
 });
 
+// Step 6.9: posters for search results and the TMDB key, under Search.
+const posterSetup = posterSettings({ api });
+
 // The parts of the page main.ts draws itself: the header and the two
 // banners over the list. A banner's slot takes no space of its own, so a
 // hidden banner leaves no gap in the page's grid.
@@ -117,7 +121,13 @@ function draw(): void {
 const back = el('div');
 render(<LinkButton href="#">Back to torrents</LinkButton>, back);
 const settingsPage = el('div', { className: 'settings-page' });
-settingsPage.append(back, searchSetup.element, tv.element, settings.element);
+settingsPage.append(
+  back,
+  searchSetup.element,
+  posterSetup.element,
+  tv.element,
+  settings.element,
+);
 const searchBack = el('div');
 render(<LinkButton href="#">Back to torrents</LinkButton>, searchBack);
 const searchView = el('div', { className: 'search-page' });
@@ -160,8 +170,10 @@ function route(): void {
   tv.setShown(settingsShown);
   settings.setShown(settingsShown);
   searchSetup.setShown(settingsShown);
+  posterSetup.setShown(settingsShown);
   if (settingsShown) {
     void searchSetup.load();
+    void posterSetup.load();
     void tv.load();
     void settings.load();
   }

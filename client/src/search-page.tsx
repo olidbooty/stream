@@ -1,14 +1,17 @@
 import { render } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { PosterAnswer } from '../../server/posters.js';
 import type { SearchKind, SearchQuery } from '../../server/prowlarr.js';
-import type { SearchAnswer } from '../../server/search.js';
+import type { SearchAnswer, SearchWork } from '../../server/search.js';
 import type { TorrentSummary } from '../../server/torrents-api.js';
 import { type Api, ApiError } from './api.js';
 import { SETTINGS_HREF } from './player-route.js';
+import { groupResults, VERSIONS_SHOWN } from './search-groups.js';
 import type { Result } from './search-text.js';
 import { Button, LinkButton } from './ui/button.js';
 import { el } from './ui/dom.js';
 import { Field } from './ui/field.js';
+import { SearchGroup } from './ui/search-group.js';
 import { SearchResultTile } from './ui/search-result.js';
 
 // Step 6.3: the one-stop search page at #search (Decision #44). One query
@@ -21,7 +24,8 @@ import { SearchResultTile } from './ui/search-result.js';
 export const MAX_QUERY_LENGTH = 200;
 const NUMBER = /^(0|[1-9][0-9]{0,3})$/;
 
-// Results drawn at first; "Show more" draws the next lot.
+// Films, shows and lone results drawn at first; "Show more" draws the next
+// lot.
 export const PAGE_SIZE = 30;
 
 const KINDS: { kind: SearchKind; label: string }[] = [
@@ -80,8 +84,37 @@ export function statusText(status: SearchStatus): string {
   }
 }
 
+// Step 6.9: posters asked for so far, by group, kept for the page's life so
+// searching again doesn't ask again. The server keeps them for longer.
+export type PosterCache = Map<string, Promise<PosterAnswer>>;
+
+const SHARED_POSTERS: PosterCache = new Map();
+
+export function askPoster(
+  api: Pick<Api, 'getPoster'>,
+  cache: PosterCache,
+  work: SearchWork,
+): Promise<PosterAnswer> {
+  const key = `${work.kind}:${work.title}:${work.year ?? ''}`;
+  let answer = cache.get(key);
+  if (!answer) {
+    answer = api
+      .getPoster({ kind: work.kind, title: work.title, year: work.year })
+      .catch(
+        (): PosterAnswer => ({
+          poster: null,
+          reason: 'Couldn’t get a poster',
+          off: false,
+        }),
+      );
+    cache.set(key, answer);
+  }
+  return answer;
+}
+
 export interface SearchPageProps {
-  api: Pick<Api, 'search' | 'addSearchResult'>;
+  api: Pick<Api, 'search' | 'addSearchResult' | 'getPoster'>;
+  posterCache?: PosterCache;
   // Info hashes in the torrent list now, so a result added since the search
   // says so too.
   inList: ReadonlySet<string>;
@@ -92,7 +125,12 @@ export interface SearchPageProps {
   // been searched yet.
   shown?: boolean;
   // For the gallery and tests: a page already in some state.
-  initial?: { form?: Partial<SearchForm>; status?: SearchStatus };
+  initial?: {
+    form?: Partial<SearchForm>;
+    status?: SearchStatus;
+    // By group key; the gallery shows answers without asking.
+    posters?: ReadonlyMap<string, PosterAnswer>;
+  };
 }
 
 const EMPTY: SearchForm = { query: '', kind: 'any', season: '', episode: '' };
@@ -108,6 +146,7 @@ export function SearchPage({
   onAdded,
   shown = true,
   initial,
+  posterCache = SHARED_POSTERS,
 }: SearchPageProps) {
   const [form, setForm] = useState<SearchForm>({
     ...EMPTY,
@@ -124,6 +163,10 @@ export function SearchPage({
   );
   const [addedHere, setAddedHere] = useState<ReadonlySet<string>>(new Set());
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [posters, setPosters] = useState<ReadonlyMap<string, PosterAnswer>>(
+    initial?.posters ?? new Map(),
+  );
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
   // Answers to an older search are dropped if a newer one was sent.
   const latest = useRef(0);
   const input = useRef<HTMLInputElement>(null);
@@ -149,6 +192,7 @@ export function SearchPage({
     const ticket = ++latest.current;
     setStatus({ phase: 'searching' });
     setExpanded(new Set());
+    setOpenGroups(new Set());
     setAddErrors(new Map());
     setLimit(PAGE_SIZE);
     try {
@@ -198,10 +242,56 @@ export function SearchPage({
       return next;
     });
 
+  const toggleGroup = (key: string) =>
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
   const results: readonly Result[] =
     status.phase === 'done' ? status.answer.results : [];
+  const items = useMemo(() => groupResults(results), [results]);
+  const shownItems = items.slice(0, limit);
+
+  // Asks for the posters of the groups on screen, a few at a time on the
+  // server's side; each answer is drawn as it comes.
+  useEffect(() => {
+    if (initial?.posters) return;
+    let current = true;
+    for (const item of shownItems) {
+      if (item.type !== 'group' || posters.has(item.key)) continue;
+      void askPoster(api, posterCache, item.work).then((answer) => {
+        if (!current) return;
+        setPosters((known) => new Map(known).set(item.key, answer));
+      });
+    }
+    return () => {
+      current = false;
+    };
+  }, [items, limit]);
+  // Posters are off when any answer says so: no picture boxes then.
+  const postersOff = [...posters.values()].some((answer) => answer.off);
   const sourceErrors = status.phase === 'done' ? status.answer.errors : [];
   const time = now();
+
+  const tile = (result: Result) => (
+    <SearchResultTile
+      key={result.id}
+      result={result}
+      added={
+        result.added ||
+        addedHere.has(result.id) ||
+        (result.infoHash !== null && inList.has(result.infoHash))
+      }
+      expanded={expanded.has(result.id)}
+      adding={adding === result.id}
+      error={addErrors.get(result.id) ?? null}
+      now={time}
+      onToggle={() => toggle(result.id)}
+      onAdd={() => void add(result)}
+    />
+  );
 
   return (
     <>
@@ -295,30 +385,34 @@ export function SearchPage({
       <p class="search__status" role="status">
         {statusText(status)}
       </p>
-      {results.length > 0 && (
+      {items.length > 0 && (
         <ul class="search__results">
-          {results.slice(0, limit).map((result) => (
-            <SearchResultTile
-              key={result.id}
-              result={result}
-              added={
-                result.added ||
-                addedHere.has(result.id) ||
-                (result.infoHash !== null && inList.has(result.infoHash))
-              }
-              expanded={expanded.has(result.id)}
-              adding={adding === result.id}
-              error={addErrors.get(result.id) ?? null}
-              now={time}
-              onToggle={() => toggle(result.id)}
-              onAdd={() => void add(result)}
-            />
-          ))}
+          {shownItems.map((item) => {
+            if (item.type === 'result') return tile(item.result);
+            const open = openGroups.has(item.key);
+            const versions = open
+              ? item.results
+              : item.results.slice(0, VERSIONS_SHOWN);
+            return (
+              <SearchGroup
+                key={item.key}
+                work={item.work}
+                results={item.results}
+                poster={posters.get(item.key) ?? null}
+                showPoster={!postersOff}
+                hidden={item.results.length - versions.length}
+                open={open}
+                onToggle={() => toggleGroup(item.key)}
+              >
+                {versions.map(tile)}
+              </SearchGroup>
+            );
+          })}
         </ul>
       )}
-      {results.length > limit && (
+      {items.length > limit && (
         <Button onClick={() => setLimit((current) => current + PAGE_SIZE)}>
-          {`Show more (${results.length - limit} left)`}
+          {`Show more (${items.length - limit} left)`}
         </Button>
       )}
     </>
@@ -336,8 +430,10 @@ export function searchPage({
   api,
   onAdded,
   now = Date.now,
+  posterCache = SHARED_POSTERS,
 }: Pick<SearchPageProps, 'api' | 'onAdded'> & {
   now?: () => number;
+  posterCache?: PosterCache;
 }): SearchPageModule {
   const element = el('section', {
     className: 'search',
@@ -353,6 +449,7 @@ export function searchPage({
         now={now}
         onAdded={onAdded}
         shown={shown}
+        posterCache={posterCache}
       />,
       element,
     );

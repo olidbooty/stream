@@ -1,3 +1,4 @@
+import type { SearchWork } from '../../server/search.js';
 import type { TrackFacts } from '../../server/torrent-inspect.js';
 import type {
   TorrentDetail,
@@ -150,6 +151,25 @@ export function sampleDetail(
 // gallery's screenshots don't change from day to day.
 export const SAMPLE_NOW = Date.parse('2026-12-28T12:00:00Z');
 
+// Step 6.9: a result's film or show, as the server reads it from the name.
+export function sampleWork(
+  kind: SearchWork['kind'],
+  title: string,
+  year: number | null,
+  season: number | null = null,
+): SearchWork {
+  const titleKey = `${kind}:${title.toLowerCase()}`;
+  return {
+    kind,
+    title,
+    year,
+    season,
+    episode: null,
+    key: year === null ? titleKey : `${titleKey}:${year}`,
+    titleKey,
+  };
+}
+
 // One search result as GET /api/search answers it.
 export function sampleResult(overrides: Partial<Result> = {}): Result {
   return {
@@ -165,6 +185,7 @@ export function sampleResult(overrides: Partial<Result> = {}): Result {
     infoHash: 'a'.repeat(40),
     added: false,
     roku: [],
+    work: null,
     ...overrides,
   };
 }

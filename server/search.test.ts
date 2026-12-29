@@ -189,6 +189,42 @@ describe('search', () => {
     ]);
   });
 
+  it('reads the film or show each name is a version of (6.9)', async () => {
+    const answer = await search(
+      QUERY,
+      options([
+        source('Prowlarr', async () => [
+          hit({ title: 'Made.Up.Film.2026.1080p.WEB-DL', seeders: 9 }),
+          hit({ title: 'debian-12.1.0-amd64-DVD-1.iso', seeders: 1 }),
+        ]),
+        source('Internet Archive', async () => [
+          hit({
+            title: 'Night of the Living Dead',
+            webSeeded: true,
+            seeders: null,
+          }),
+        ]),
+      ]),
+    );
+    expect(answer.results.map((result) => result.work)).toEqual([
+      {
+        kind: 'film',
+        title: 'Made Up Film',
+        year: 2026,
+        season: null,
+        episode: null,
+        key: 'film:made up film:2026',
+        titleKey: 'film:made up film',
+      },
+      null,
+      expect.objectContaining({
+        kind: 'film',
+        title: 'Night of the Living Dead',
+        key: 'film:night of the living dead',
+      }),
+    ]);
+  });
+
   it('still lists the other sources when one fails or is off', async () => {
     const { results, errors } = await search(
       QUERY,

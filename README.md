@@ -51,6 +51,7 @@ over TCP, uTP and WebRTC. It is configured with environment variables:
 | `KEEP_AWAKE`   | `0`           | `1` (what `npm run start:keep-alive` sets) keeps a Mac from going to sleep while someone is watching, and for 10 minutes after the last bytes were sent (the display can still sleep). Does nothing on Linux, Windows or in Docker |
 | `DISK_LIMIT_GB` | none         | Starting disk limit for the torrents, in decimal GB (`50`, `1.5`). Only used until a limit is saved under Settings on the page, which then wins |
 | `SEARCH`       | `0`           | `1` starts with search on (step 6.2): stream downloads Prowlarr from its GitHub releases into `DOWNLOAD_DIR/.prowlarr` (about 100 MB, once) and runs it on `127.0.0.1`. Only used until `searchOn` is saved under Settings, which then wins. Needs a Mac or Linux on x64 or arm64 |
+| `TMDB_KEY`     | none          | A TMDB key for film posters on the Search page (step 6.9): an API Read Access Token or a v3 API key, free from [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api). A key saved under Settings wins. Without either, only shows get posters, from TVmaze |
 | `MEDIA_DIR`    | none          | A folder of your own videos to stream next to the torrents, on the page, in `/tv.m3u` and over DLNA (step 5.3). Only ever read, never changed or deleted. Rescanned at most every 30 seconds, so new files show up within that. Off when unset, when it isn't a readable folder, or when it is inside `DOWNLOAD_DIR` or contains it (the startup log says why). Hidden files and symbolic links are skipped |
 
 The startup log shows the peer port, which kinds of peers the client can use
@@ -222,8 +223,12 @@ top of the Settings page:
   on any computer.
 
 On the Search page, type a film or show and pick **Any**, **Film** or
-**TV**; TV adds optional **Season** and **Episode** boxes. Results come best
-seeded first, 30 at a time, as small tiles: the name, size, seeds, age and
+**TV**; TV adds optional **Season** and **Episode** boxes. Results are
+grouped by film or show (step 6.9): its poster, clean title, year and how
+many versions, then the versions underneath, three at first with **more
+versions** for the rest. A name stream can't read as a film or show (a
+Linux image, say) is a tile of its own. Versions come best
+seeded first, 30 films or shows at a time, as small tiles: the full name, size, seeds, age and
 the site it came from, and tags from the name such as `1080p` or **Not for
 Roku** (the same guess as in [Marking files for a
 Roku](ARCHITECTURE.md#marking-files-for-a-roku)). **…** shows the seeder and
@@ -237,6 +242,23 @@ fails or takes over 15 seconds, a line above the results says so and the
 other results still show. While no source can search, the page says why
 ("Search is off. Turn it on in Settings", "Search is starting, about a
 minute") with a **Settings** button.
+
+**Posters**, under Search in Settings, has **Show posters in search
+results** (on by default) and the TMDB key. Shows get posters from
+[TVmaze](https://www.tvmaze.com), which needs no key. Film posters need a
+free key from TMDB: sign in at
+[themoviedb.org/settings/api](https://www.themoviedb.org/settings/api), ask
+for a Developer key for personal use, copy the **API Read Access Token** and
+paste it into **TMDB key** (or start the server with `TMDB_KEY=...`). stream
+checks it with TMDB, keeps it in `DOWNLOAD_DIR/.posters/tmdb-key`, readable
+only by you, and never sends it back to the page. With a key, TMDB answers
+for films and shows. To find a poster, stream sends only the cleaned title
+and year (for example `Blade Runner 2049`, `2017`), never the release name;
+answers and images are kept in `DOWNLOAD_DIR/.posters` (found for 30 days,
+not found for a day) and the images are served by stream, so your browser
+never contacts TMDB or TVmaze. Search works the same with posters off or
+when neither answers. This product uses the TMDB API but is not endorsed or
+certified by TMDB.
 
 **Remove Prowlarr**, at the end of the Search section, turns search off and
 deletes `DOWNLOAD_DIR/.prowlarr` with the sites you ticked; turning search on
@@ -316,13 +338,18 @@ The page uses this API, and scripts can too:
 | `GET /api/media` | The media folder (step 5.3): `{"on": true, "videos": [...]}`, each video with `id`, `name`, `path` (relative to `MEDIA_DIR`), `length`, `media`, `sample`, `episode`, `title`, its `subtitles` as `{id, language}` and `roku`. `{"on": false, "videos": []}` without `MEDIA_DIR` |
 | `GET /api/media/files/:id/stream` | A media folder file's bytes, with `Range` like a torrent's. `404` for an unknown id or a file that has gone |
 | `GET /api/media/files/:id/subtitles.vtt` | A media folder `.srt` or `.vtt` file as WebVTT, like a torrent's. `400` for any other file |
-| `GET /api/search?q=...` | Search for torrents (step 6.1, Decision #44): `q` (up to 200 characters), `kind` `any` (default), `film` or `tv`, and for `tv` optional `season` and `episode`. Answers `{"results": [...], "errors": [...]}`, best seeded first, each result with `id`, `title`, `size`, `seeders`, `leechers`, `webSeeded` (an Internet Archive result, whose `seeders` is `null`), `published`, `source` (`Prowlarr` or `Internet Archive`), `indexer` (the site, for Prowlarr), `infoHash`, `added` (already in the list) and `roku` (what a Roku probably can't play, guessed from the title). A torrent found by several indexers is listed once. `errors` holds `{source, error}` for each source that failed or took over 15 seconds. `503` with `error` when no source can search, e.g. "Search is off. Turn it on in Settings" or "Search is starting, about a minute" |
+| `GET /api/search?q=...` | Search for torrents (step 6.1, Decision #44): `q` (up to 200 characters), `kind` `any` (default), `film` or `tv`, and for `tv` optional `season` and `episode`. Answers `{"results": [...], "errors": [...]}`, best seeded first, each result with `id`, `title`, `size`, `seeders`, `leechers`, `webSeeded` (an Internet Archive result, whose `seeders` is `null`), `published`, `source` (`Prowlarr` or `Internet Archive`), `indexer` (the site, for Prowlarr), `infoHash`, `added` (already in the list), `roku` (what a Roku probably can't play, guessed from the title) and `work` (step 6.9: the film or show the name is a version of, as `{kind, title, year, season, episode, key, titleKey}` with `kind` `film` or `show`, or `null`). A torrent found by several indexers is listed once. `errors` holds `{source, error}` for each source that failed or took over 15 seconds. `503` with `error` when no source can search, e.g. "Search is off. Turn it on in Settings" or "Search is starting, about a minute" |
 | `GET /api/prowlarr` | How the Prowlarr behind search is doing (step 6.2): `state` (`off`, `unsupported`, `installing`, `updating`, `starting`, `running` or `failed`), its `version`, download `progress` as `{received, total}` bytes while installing or updating, and `error` when it failed. Never its API key |
 | `GET /api/prowlarr/indexers` | The sites Settings offers (step 6.4): `{"available", "reason", "indexers": [...]}`, each with `name`, `title`, `description`, `language`, `on` (ticked), `busy`, `supported` (`false` behind Cloudflare) and `check`, the last test as `{ok, message, at}`. `available` is `false`, with `reason`, while Prowlarr isn't running |
 | `PUT /api/prowlarr/indexers/:name` with JSON `{"on": true}` | Tick a site (Prowlarr tests it first, so this can take up to 110 seconds) or untick it with `false`. Answers the site's row: a site Prowlarr refused stays unticked, with the reason in `check.message`. `404` for a name Prowlarr doesn't offer, `502` when Prowlarr itself fails, `504` when it doesn't answer in time, `503` while it isn't running |
 | `POST /api/prowlarr/indexers/check` | Test every ticked site again, and answer the list |
 | `DELETE /api/prowlarr` | Remove Prowlarr: turns search off and deletes `DOWNLOAD_DIR/.prowlarr`. Answers its state |
 | `POST /api/search/add` | Add a result by its `id` from the last 30 minutes, as JSON `{"id": "..."}`. Answers as `POST /api/torrents` does (`201`, `409`, `507`), plus `404` for an id it doesn't know or has forgotten and `502` when the source couldn't give the torrent. The page never sends a link (Decision #46) |
+| `GET /api/search/poster?kind=film&title=...&year=...` | A film's or show's poster (step 6.9, Decision #50): `kind` `film` or `show`, `title` (up to 200 characters), optional `year`. Answers `{"poster": {title, year, image, from} or null, "reason", "off"}`: `image` is stream's own `/api/posters/images/...` address (or `null`), `from` is `TMDB` or `TVmaze`, `reason` says why there is none (a film with no TMDB key, the database not answering), `off` is `true` while posters are off |
+| `GET /api/posters/images/:id` | A poster image an answer above gave, fetched once from TMDB or TVmaze and kept in `DOWNLOAD_DIR/.posters/images`. `404` for any other id |
+| `GET /api/posters` | `{"on", "key", "credit"}`: whether posters are on, where the TMDB key came from (`saved`, `env` for `TMDB_KEY`, or `null`) and TMDB's credit line. Never the key |
+| `PUT /api/posters/key` with JSON `{"key": "..."}` | Check a TMDB key (an API Read Access Token or a v3 API key) with TMDB and save it. `400` when it doesn't look like one or TMDB refuses it, `502` when TMDB can't be reached. Answers like `GET /api/posters` |
+| `DELETE /api/posters/key` | Forget the saved key (`TMDB_KEY`, if set, applies again) |
 | `GET /api/client` | Whether the torrent client is listening, its peer port and total speeds |
 | `GET /tv.m3u` | An M3U playlist for VLC: every video of every torrent with a file list, then the media folder's, samples left out, each with an absolute `...stream?play` URL. Named after the torrent, or after the file when a torrent has several videos. URLs use the host the playlist was fetched on, or the LAN address when that is `localhost`. `Cache-Control: no-store` |
 | `GET /api/tv` | `{"playlistUrls": [...], "dlnaName": "...", "dlnaOn": true}`: the playlist's address as another device would use it, one per LAN address (or the page's own host when it isn't `localhost`), empty with no network; the DLNA server's name, or `null` when `HOST` keeps it off the network; and whether the DLNA setting has it on |
@@ -421,6 +448,8 @@ curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
   -d '{"searchOn": true}'                                # search on (6.2)
 curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
   -d '{"archiveOn": false}'                              # Internet Archive off (6.4)
+curl -X PUT localhost:1234/api/settings -H 'Content-Type: application/json' \
+  -d '{"postersOn": false}'                              # search posters off (6.9)
 ```
 
 Turning search on downloads and starts Prowlarr; `GET /api/prowlarr` shows
@@ -465,6 +494,9 @@ server/settings-api.ts    /api/settings
 server/search-api.ts      /api/search: search, and add a result by its id
 server/search.ts          asks every search source at once and keeps results by id
 server/internet-archive.ts the Internet Archive as a search source of stream's own
+server/release-name.ts    reads the film or show a search result's name is a version of
+server/posters.ts         posters from TMDB and TVmaze, kept in DOWNLOAD_DIR/.posters
+server/posters-api.ts     /api/search/poster, /api/posters: posters, images, the TMDB key
 server/prowlarr.ts        client for the Prowlarr that stream runs on 127.0.0.1
 server/prowlarr-runner.ts starts, stops and restarts that Prowlarr while search is on
 server/prowlarr-install.ts downloads Prowlarr from GitHub, checks its sha256, updates it
@@ -496,6 +528,8 @@ client/src/tv-playlist.tsx  Watch on TV on the settings page: the DLNA server's 
 client/src/settings-panel.tsx Settings: the disk limit, usage and leftover files
 client/src/search-page.tsx  the Search page (#search) and its result tiles
 client/src/search-text.ts   the words on a search result's tile
+client/src/search-groups.ts results grouped by film or show (step 6.9)
+client/src/poster-settings.tsx Settings: posters on/off and the TMDB key
 client/src/search-settings.tsx Settings: search and the Internet Archive on/off, sites to tick, Remove Prowlarr
 client/src/help-guide.tsx the Help button and its how-to guide
 client/src/ui/            design system components in Preact (Decision #27)

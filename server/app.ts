@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type Express } from 'express';
 import type WebTorrent from 'webtorrent';
@@ -8,6 +9,8 @@ import type { Indexers } from './indexers.js';
 import { type KeepAwake, keepAwakeMiddleware } from './keep-awake.js';
 import { leftoversRouter } from './leftovers.js';
 import { MediaFolder, mediaRouter } from './media-folder.js';
+import { POSTERS_DIR, Posters } from './posters.js';
+import { postersRouter } from './posters-api.js';
 import { prowlarrRouter } from './prowlarr-api.js';
 import type { ProwlarrRunner } from './prowlarr-runner.js';
 import type { SavedTorrent, SavedTorrents } from './saved-torrents.js';
@@ -58,6 +61,9 @@ export interface AppOptions {
   // Step 6.1a: the Internet Archive, asked beside those. Left out in tests,
   // so they never reach archive.org.
   archiveSource?: SearchSource;
+  // Step 6.9: posters for the Search page. Made in downloadDir unless a
+  // test passes its own; it only reaches TMDB or TVmaze when asked.
+  posters?: Posters;
 }
 
 // Build the Express app without binding a port, so tests can drive it with supertest.
@@ -77,6 +83,10 @@ export function createApp({
   prowlarr,
   indexers,
   archiveSource,
+  posters = new Posters({
+    dir: join(downloadDir, POSTERS_DIR),
+    on: () => settings.get().postersOn,
+  }),
 }: AppOptions): Express {
   const app = express();
 
@@ -124,6 +134,7 @@ export function createApp({
   // Whether Prowlarr is installing, running or failed, and the sites it
   // searches. Never its key.
   app.use(prowlarrRouter({ prowlarr, indexers, settings }));
+  app.use(postersRouter({ posters }));
   app.use(settingsRouter({ settings, disk }));
   app.use(leftoversRouter({ client, downloadDir }));
   const media = mediaDir ? new MediaFolder(mediaDir, { probe }) : undefined;

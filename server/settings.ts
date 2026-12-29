@@ -26,6 +26,9 @@ export interface Settings {
   // Step 6.4: whether search asks the Internet Archive, stream's own source
   // (6.1a), which works with or without Prowlarr.
   archiveOn: boolean;
+  // Step 6.9: whether search results get posters, which sends their film
+  // and show names to TVmaze and TMDB (Decision #50).
+  postersOn: boolean;
 }
 
 export const NO_SETTINGS: Settings = {
@@ -34,6 +37,7 @@ export const NO_SETTINGS: Settings = {
   dlnaOn: true,
   searchOn: false,
   archiveOn: true,
+  postersOn: true,
 };
 
 // The limit DiskLimit enforces: the number while it is on, otherwise none.
@@ -83,6 +87,7 @@ export function defaultSettings(env: SettingsEnv = process.env): Settings {
     dlnaOn,
     searchOn,
     archiveOn: NO_SETTINGS.archiveOn,
+    postersOn: NO_SETTINGS.postersOn,
   };
 }
 
@@ -120,6 +125,9 @@ export function parseSettings(
   const archiveOn =
     'archiveOn' in fields ? fields.archiveOn : current.archiveOn;
   if (typeof archiveOn !== 'boolean') return null;
+  const postersOn =
+    'postersOn' in fields ? fields.postersOn : current.postersOn;
+  if (typeof postersOn !== 'boolean') return null;
   // Turning it off with null keeps the number for when it is turned on.
   return {
     diskLimitOn,
@@ -127,6 +135,7 @@ export function parseSettings(
     dlnaOn,
     searchOn,
     archiveOn,
+    postersOn,
   };
 }
 

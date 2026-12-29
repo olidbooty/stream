@@ -68,6 +68,7 @@ describe('Internet Archive setting (step 6.4)', () => {
     expect(parseSettings({ archiveOn: false }, current)).toEqual({
       ...current,
       archiveOn: false,
+      postersOn: true,
     });
     expect(parseSettings({ archiveOn: 'no' }, current)).toBeNull();
   });
@@ -89,6 +90,7 @@ describe('parseSettings, DLNA', () => {
     dlnaOn: true,
     searchOn: false,
     archiveOn: true,
+    postersOn: true,
   };
 
   it('turns DLNA off and on, keeping the disk limit', () => {
@@ -102,6 +104,7 @@ describe('parseSettings, DLNA', () => {
       dlnaOn: false,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(parseSettings({ diskLimit: 2000 }, current)?.dlnaOn).toBe(true);
   });
@@ -128,12 +131,14 @@ describe('SettingsStore.onChange', () => {
       dlnaOn: false,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     void store.set({
       ...store.get(),
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(seen).toEqual([false, true]);
     await store.flush();
@@ -149,6 +154,7 @@ describe('defaultSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(defaultSettings({ DISK_LIMIT_GB: '' })).toEqual({
       diskLimitOn: false,
@@ -156,6 +162,7 @@ describe('defaultSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(defaultSettings({ DISK_LIMIT_GB: '0' })).toEqual({
       diskLimitOn: false,
@@ -163,6 +170,7 @@ describe('defaultSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
   });
 
@@ -173,6 +181,7 @@ describe('defaultSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(defaultSettings({ DISK_LIMIT_GB: '1.5' })).toEqual({
       diskLimitOn: true,
@@ -180,6 +189,7 @@ describe('defaultSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
   });
 
@@ -199,6 +209,7 @@ describe('parseSettings', () => {
     dlnaOn: true,
     searchOn: false,
     archiveOn: true,
+    postersOn: true,
   };
 
   it('takes a limit in whole bytes, on or off', () => {
@@ -210,6 +221,7 @@ describe('parseSettings', () => {
           dlnaOn: true,
           searchOn: false,
           archiveOn: true,
+          postersOn: true,
         },
         current,
       ),
@@ -219,6 +231,7 @@ describe('parseSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(
       parseSettings(
@@ -228,6 +241,7 @@ describe('parseSettings', () => {
           dlnaOn: true,
           searchOn: false,
           archiveOn: true,
+          postersOn: true,
         },
         current,
       ),
@@ -237,6 +251,7 @@ describe('parseSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
   });
 
@@ -247,6 +262,7 @@ describe('parseSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(
       parseSettings(
@@ -256,6 +272,7 @@ describe('parseSettings', () => {
           dlnaOn: true,
           searchOn: false,
           archiveOn: true,
+          postersOn: true,
         },
         current,
       ),
@@ -265,6 +282,7 @@ describe('parseSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     const off = {
       diskLimitOn: false,
@@ -272,6 +290,7 @@ describe('parseSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     };
     expect(parseSettings({ diskLimitOn: true }, off)).toEqual(current);
   });
@@ -283,6 +302,7 @@ describe('parseSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     };
     expect(parseSettings({ diskLimit: GB }, off)).toEqual({
       diskLimitOn: true,
@@ -290,6 +310,7 @@ describe('parseSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(parseSettings({ diskLimit: null }, current)).toEqual({
       diskLimitOn: false,
@@ -297,6 +318,7 @@ describe('parseSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
   });
 
@@ -307,6 +329,7 @@ describe('parseSettings', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     };
     expect(parseSettings({ diskLimitOn: true }, none)).toBeNull();
     expect(
@@ -317,6 +340,7 @@ describe('parseSettings', () => {
           dlnaOn: true,
           searchOn: false,
           archiveOn: true,
+          postersOn: true,
         },
         current,
       ),
@@ -333,6 +357,7 @@ describe('parseSettings', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       }),
     ).toBe(null);
   });
@@ -353,6 +378,7 @@ describe('parseSettings', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       },
       {
         diskLimitOn: true,
@@ -360,6 +386,7 @@ describe('parseSettings', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       },
       {
         diskLimitOn: true,
@@ -367,6 +394,7 @@ describe('parseSettings', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       },
       {
         diskLimitOn: true,
@@ -374,6 +402,7 @@ describe('parseSettings', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       },
       {
         diskLimitOn: true,
@@ -381,6 +410,7 @@ describe('parseSettings', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       },
     ]) {
       expect(parseSettings(body, current)).toBeNull();
@@ -408,6 +438,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(await store.load()).toEqual({
       diskLimitOn: true,
@@ -415,6 +446,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
   });
 
@@ -426,6 +458,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(store.get()).toEqual({
       diskLimitOn: true,
@@ -433,6 +466,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({
       diskLimitOn: true,
@@ -440,6 +474,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
 
     const next = new SettingsStore(downloadDir, {
@@ -448,6 +483,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect(await next.load()).toEqual({
       diskLimitOn: true,
@@ -455,6 +491,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
   });
 
@@ -465,6 +502,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     const next = new SettingsStore(downloadDir, {
       diskLimitOn: true,
@@ -472,6 +510,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     expect((await next.load()).diskLimitOn).toBe(false);
   });
@@ -484,6 +523,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     void store.set({
       diskLimitOn: true,
@@ -491,6 +531,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
     await store.flush();
     expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({
@@ -499,6 +540,7 @@ describe('SettingsStore', () => {
       dlnaOn: true,
       searchOn: false,
       archiveOn: true,
+      postersOn: true,
     });
   });
 
@@ -512,6 +554,7 @@ describe('SettingsStore', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       });
       expect(await store.load()).toEqual({
         diskLimitOn: true,
@@ -519,6 +562,7 @@ describe('SettingsStore', () => {
         dlnaOn: true,
         searchOn: false,
         archiveOn: true,
+        postersOn: true,
       });
       expect(readFileSync(settingsPath(), 'utf8')).toBe(text);
     }

@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import type { SearchAnswer } from '../../server/search.js';
 import type { TorrentSummary } from '../../server/torrents-api.js';
 import { type Api, ApiError } from './api.js';
-import { SAMPLE_NOW, sampleResult, sampleSummary } from './sample-data.js';
+import {
+  SAMPLE_NOW,
+  sampleResult,
+  sampleSummary,
+  sampleWork,
+} from './sample-data.js';
 import {
   PAGE_SIZE,
   queryFrom,
@@ -26,14 +31,21 @@ function setUp({
   search = vi.fn<Api['search']>(async () => ANSWER),
   addSearchResult = vi.fn<Api['addSearchResult']>(async () => sampleSummary()),
   onAdded = vi.fn<(torrent: TorrentSummary) => void>(),
+  getPoster = vi.fn<Api['getPoster']>(async () => ({
+    poster: null,
+    reason: null,
+    off: false,
+  })),
 }: {
+  getPoster?: Mock<Api['getPoster']>;
   search?: Mock<Api['search']>;
   addSearchResult?: Mock<Api['addSearchResult']>;
   onAdded?: Mock<(torrent: TorrentSummary) => void>;
 } = {}) {
   const page: SearchPageModule = searchPage({
-    api: { search, addSearchResult },
+    api: { search, addSearchResult, getPoster },
     onAdded,
+    posterCache: new Map(),
     now: () => SAMPLE_NOW,
   });
   document.body.append(page.element);
@@ -67,6 +79,7 @@ function setUp({
     search,
     addSearchResult,
     onAdded,
+    getPoster,
   };
 }
 
@@ -329,5 +342,135 @@ describe('searchPage', () => {
     expect(element.querySelector('.search__status')?.textContent).toBe(
       '1 result for “two”',
     );
+  });
+
+  describe('grouped by film or show (6.9)', () => {
+    const FILM = sampleWork('film', 'Made Up Film', 2026);
+    const SHOW = sampleWork('show', 'Made Up Show', null, 2);
+    const versions = (count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        sampleResult({ id: `f${i}`, infoHash: null, work: FILM }),
+      );
+    const groups = (element: HTMLElement) =>
+      Array.from(element.querySelectorAll<HTMLElement>('.search-group'));
+
+    it('shows one heading per film with its versions underneath', async () => {
+      const { element, type, submit, tiles } = setUp({
+        search: vi.fn(async () => ({
+          results: [
+            ...versions(2),
+            sampleResult({ id: 's', infoHash: null, work: SHOW }),
+            sampleResult({ id: 'o', title: 'Other', infoHash: null }),
+          ],
+          errors: [],
+        })),
+      });
+      type('q', 'made up');
+      await submit();
+      expect(
+        groups(element).map((g) => g.querySelector('h3')?.textContent),
+      ).toEqual(['Made Up Film', 'Made Up Show']);
+      expect(
+        groups(element)[0].querySelector('.search-group__facts')?.textContent,
+      ).toBe('Film · 2026 · 2 versions');
+      // Every version is still a tile with its full name and Add.
+      expect(tiles()).toHaveLength(4);
+      expect(
+        groups(element)[0].querySelectorAll('.search-result'),
+      ).toHaveLength(2);
+    });
+
+    it('asks for each group’s poster and shows it', async () => {
+      const getPoster = vi.fn<Api['getPoster']>(async (query) => ({
+        poster: {
+          title: `${query.title} (database)`,
+          year: 2025,
+          image: '/api/posters/images/abc',
+          from: 'TMDB',
+        },
+        reason: null,
+        off: false,
+      }));
+      const { element, type, submit } = setUp({
+        getPoster,
+        search: vi.fn(async () => ({ results: versions(2), errors: [] })),
+      });
+      type('q', 'made up');
+      await submit();
+      await vi.waitFor(() =>
+        expect(element.querySelector('.search-group img')).not.toBeNull(),
+      );
+      expect(getPoster).toHaveBeenCalledTimes(1);
+      expect(getPoster).toHaveBeenCalledWith({
+        kind: 'film',
+        title: 'Made Up Film',
+        year: 2026,
+      });
+      expect(
+        element.querySelector('.search-group img')?.getAttribute('src'),
+      ).toBe('/api/posters/images/abc');
+      expect(element.querySelector('.search-group h3')?.textContent).toBe(
+        'Made Up Film (database)',
+      );
+    });
+
+    it('shows the first letter without a poster, and asks once per title', async () => {
+      const getPoster = vi
+        .fn<Api['getPoster']>()
+        .mockResolvedValue({ poster: null, reason: null, off: false });
+      const { element, type, submit } = setUp({
+        getPoster,
+        search: vi.fn(async () => ({ results: versions(1), errors: [] })),
+      });
+      type('q', 'made up');
+      await submit();
+      await vi.waitFor(() =>
+        expect(
+          element
+            .querySelector('.search-group__poster')
+            ?.getAttribute('data-loading'),
+        ).toBe('false'),
+      );
+      expect(element.querySelector('.search-group__poster')?.textContent).toBe(
+        'M',
+      );
+
+      type('q', 'other');
+      await submit();
+      // A new search asks again only for titles it hasn't asked about.
+      expect(getPoster).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws no poster boxes while posters are off', async () => {
+      const { element, type, submit } = setUp({
+        getPoster: vi.fn(async () => ({
+          poster: null,
+          reason: 'Posters are off',
+          off: true,
+        })),
+        search: vi.fn(async () => ({ results: versions(1), errors: [] })),
+      });
+      type('q', 'made up');
+      await submit();
+      await vi.waitFor(() =>
+        expect(element.querySelector('.search-group__poster')).toBeNull(),
+      );
+      expect(element.querySelector('.search-group h3')?.textContent).toBe(
+        'Made Up Film',
+      );
+    });
+
+    it('hides versions after the first three until asked', async () => {
+      const { element, type, submit, tiles } = setUp({
+        search: vi.fn(async () => ({ results: versions(5), errors: [] })),
+      });
+      type('q', 'made up');
+      await submit();
+      expect(tiles()).toHaveLength(3);
+      button(element, '2 more versions').click();
+      expect(tiles()).toHaveLength(5);
+      button(element, 'Fewer versions').click();
+      expect(tiles()).toHaveLength(3);
+    });
   });
 });
